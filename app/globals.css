@@ -1,0 +1,264 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    --background: 220 33% 97%;
+    --foreground: 222 35% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 35% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 35% 8%;
+    --primary: 163 94% 24%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 25% 94%;
+    --secondary-foreground: 222 35% 8%;
+    --muted: 220 25% 95%;
+    --muted-foreground: 220 11% 40%;
+    --accent: 220 25% 94%;
+    --accent-foreground: 222 35% 8%;
+    --destructive: 357 76% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 24% 89%;
+    --input: 220 24% 89%;
+    --ring: 163 94% 24%;
+    --radius: 0.875rem;
+
+    --brand: 163 94% 24%;
+    --brand-dim: 163 88% 18%;
+    --loss: 357 76% 46%;
+    --loss-dim: 357 72% 38%;
+    --panel: 0 0% 100%;
+    --panel-raised: 220 33% 98%;
+    --panel-soft: 220 33% 96%;
+    --line: 220 24% 89%;
+
+    --dot-color: rgba(15, 23, 42, 0.1);
+    --heading-from: #0f1219;
+    --heading-to: #5b6475;
+
+    --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04),
+      0 14px 34px -26px rgba(15, 23, 42, 0.35);
+    --shadow-float: 0 32px 80px -40px rgba(15, 23, 42, 0.35);
+
+    --scrollbar-track: #f1f4f9;
+    --scrollbar-thumb: #cbd5e1;
+    --scrollbar-thumb-hover: #94a3b8;
+
+    --chart-grid: rgba(15, 23, 42, 0.08);
+    --chart-axis: #e2e8f0;
+    --chart-text: #64748b;
+    --chart-crosshair: rgba(100, 116, 139, 0.4);
+    --chart-label-bg: #e2e8f0;
+    --chart-label-text: #0f1219;
+    --chart-price-line: rgba(100, 116, 139, 0.5);
+    --chart-up: #047857;
+    --chart-down: #d22b32;
+    --chart-wick-up: rgba(4, 120, 87, 0.7);
+    --chart-wick-down: rgba(210, 43, 50, 0.7);
+    --chart-grid-line: #e2e8f0;
+    --illustration-line: #94a3b8;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --background: 222 29% 6%;
+    --foreground: 220 33% 97%;
+    --card: 222 27% 10%;
+    --card-foreground: 220 33% 97%;
+    --popover: 222 28% 9%;
+    --popover-foreground: 220 33% 97%;
+    --primary: 165 100% 39%;
+    --primary-foreground: 168 84% 5%;
+    --secondary: 221 24% 15%;
+    --secondary-foreground: 220 33% 97%;
+    --muted: 221 20% 15%;
+    --muted-foreground: 219 14% 60%;
+    --accent: 221 24% 16%;
+    --accent-foreground: 220 33% 97%;
+    --destructive: 358 100% 68%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 221 26% 16%;
+    --input: 221 24% 18%;
+    --ring: 165 100% 39%;
+
+    --brand: 165 100% 39%;
+    --brand-dim: 164 100% 33%;
+    --loss: 358 100% 68%;
+    --loss-dim: 357 69% 56%;
+    --panel: 222 27% 10%;
+    --panel-raised: 222 26% 12%;
+    --panel-soft: 221 28% 8%;
+    --line: 221 26% 16%;
+
+    --dot-color: rgba(138, 147, 166, 0.16);
+    --heading-from: #f5f7fa;
+    --heading-to: #a9b2c4;
+
+    --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset,
+      0 18px 40px -24px rgba(0, 0, 0, 0.8);
+    --shadow-float: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
+
+    --scrollbar-track: #0b0e14;
+    --scrollbar-thumb: #232b3b;
+    --scrollbar-thumb-hover: #2f394d;
+
+    --chart-grid: rgba(30, 37, 51, 0.6);
+    --chart-axis: #1e2533;
+    --chart-text: #8a93a6;
+    --chart-crosshair: rgba(138, 147, 166, 0.4);
+    --chart-label-bg: #1e2533;
+    --chart-label-text: #f5f7fa;
+    --chart-price-line: rgba(138, 147, 166, 0.45);
+    --chart-up: #00c896;
+    --chart-down: #ff5a5f;
+    --chart-wick-up: rgba(0, 200, 150, 0.7);
+    --chart-wick-down: rgba(255, 90, 95, 0.7);
+    --chart-grid-line: #1e2533;
+    --illustration-line: #2a3446;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply tracking-tightest;
+  }
+
+  ::selection {
+    background: rgba(0, 200, 150, 0.28);
+    color: hsl(var(--foreground));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: hsl(var(--foreground));
+    -webkit-box-shadow: 0 0 0 1000px hsl(var(--panel-soft)) inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-line bg-panel shadow-panel;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .hairline {
+    @apply border-line/80;
+  }
+
+  .ticker-mask {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 6%,
+      black 94%,
+      transparent
+    );
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .heading-gradient {
+    background: linear-gradient(
+      180deg,
+      var(--heading-from) 30%,
+      var(--heading-to) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-marquee,
+  .animate-pulse-dot,
+  .animate-fade-up {
+    animation: none !important;
+  }
+
+  .ticker-mask {
+    overflow-x: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .ticker-track {
+    animation: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}

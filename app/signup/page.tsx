@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+
+import { AuthShell } from "@/components/auth/auth-shell";
+import { SignupForm } from "@/components/auth/signup-form";
+import { sanitizeNextPath } from "@/lib/auth/paths";
+
+export const metadata: Metadata = {
+  title: "Open an account",
+  description: "Create a capitalT demo account.",
+};
+
+type SignupPageProps = {
+  searchParams: Promise<{ next?: string | string[] }>;
+};
+
+export default async function SignupPage({ searchParams }: SignupPageProps) {
+  const params = await searchParams;
+  const nextPath = sanitizeNextPath(params.next);
+
+  return (
+    <AuthShell>
+      <SignupForm nextPath={nextPath} />
+    </AuthShell>
+  );
+}

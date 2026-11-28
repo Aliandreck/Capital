@@ -1,0 +1,124 @@
+import Link from "next/link";
+
+import { Wordmark } from "@/components/wordmark";
+import { Badge } from "@/components/ui/badge";
+
+const platformLinks = [
+  { label: "Markets", href: "#markets" },
+  { label: "Accounts", href: "#accounts" },
+  { label: "Platforms", href: "#platforms" },
+  { label: "Dashboard", href: "/dashboard" },
+];
+
+const companyLinks = [
+  { label: "About", href: "#about" },
+  { label: "Risk disclosure", href: "#risk" },
+  { label: "Contact", href: "mailto:hello@capitalt.example" },
+  { label: "Log in", href: "/login" },
+];
+
+export function SiteFooter() {
+  const year = new Date().getFullYear();
+
+  return (
+    <footer
+      id="about"
+      className="scroll-mt-20 border-t border-line/60 bg-panel-soft/40"
+    >
+      <div className="container py-14">
+        <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr]">
+          <div>
+            <Link
+              href="/"
+              aria-label="capitalT home"
+              className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Wordmark />
+            </Link>
+            <p className="mt-4 max-w-xs text-pretty text-sm leading-relaxed text-muted-foreground">
+              A frontend prototype for a modern forex and CFD workspace.
+              Simulated markets, real authentication.
+            </p>
+            <Badge variant="outline" className="mt-5">
+              Prototype · Phase 1
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            <div>
+              <p className="text-xs font-medium text-foreground">Platform</p>
+              <ul className="mt-4 space-y-2.5">
+                {platformLinks.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
+                      className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium text-foreground">Company</p>
+              <ul className="mt-4 space-y-2.5">
+                {companyLinks.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
+                      className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="col-span-2 sm:col-span-1">
+              <p className="text-xs font-medium text-foreground">Get started</p>
+              <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
+                Create a demo account in under a minute.
+              </p>
+              <Link
+                href="/signup"
+                className="mt-4 inline-flex rounded-md text-[13px] font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Open an account →
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="risk"
+          className="mt-12 scroll-mt-20 rounded-xl border border-line bg-panel p-5 sm:p-6"
+        >
+          <p className="text-xs font-semibold text-foreground">
+            Risk disclosure
+          </p>
+          <p className="mt-2.5 max-w-4xl text-[11px] leading-relaxed text-muted-foreground">
+            Trading forex and CFDs on margin carries a high level of risk and
+            may not be suitable for all investors. Leverage can magnify both
+            gains and losses, and you could lose more than your initial
+            investment. Past performance is not indicative of future results.
+            Only trade with money you can afford to lose.
+          </p>
+          <p className="mt-2.5 max-w-4xl text-[11px] leading-relaxed text-muted-foreground">
+            capitalT is a non-functional frontend prototype. No real accounts,
+            deposits, withdrawals, or orders are processed. All prices,
+            balances, statistics, spreads, and tiers shown on this site are
+            simulated and illustrative only.
+          </p>
+        </div>
+
+        <div className="mt-8 flex flex-col justify-between gap-3 border-t border-line/60 pt-6 text-[11px] text-muted-foreground/60 sm:flex-row sm:items-center">
+          <p>© {year} capitalT. All rights reserved.</p>
+          <p>Prototype — simulated data. No real trading.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -18,11 +18,11 @@ import { instruments } from "@/lib/mock/markets";
 import { formatPrice, formatSignedPercent } from "@/lib/utils";
 
 const categoryTone: Record<string, string> = {
-  Forex: "text-sky-300/80",
-  Metals: "text-amber-300/80",
-  Crypto: "text-violet-300/80",
-  Indices: "text-cyan-300/80",
-  Energies: "text-orange-300/80",
+  Forex: "text-sky-700/80 dark:text-sky-300/80",
+  Metals: "text-amber-700/80 dark:text-amber-300/80",
+  Crypto: "text-violet-700/80 dark:text-violet-300/80",
+  Indices: "text-cyan-700/80 dark:text-cyan-300/80",
+  Energies: "text-orange-700/80 dark:text-orange-300/80",
 };
 
 export function MarketsTable() {
@@ -76,6 +76,9 @@ export function MarketsTable() {
                   Spread
                 </TableHead>
                 <TableHead className="pr-4 text-right">24h change</TableHead>
+                <TableHead className="hidden pr-4 text-right sm:table-cell">
+                  Trade
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -133,6 +136,14 @@ export function MarketsTable() {
                         />
                         {formatSignedPercent(quote.changePct)}
                       </span>
+                    </TableCell>
+                    <TableCell className="hidden pr-4 text-right sm:table-cell">
+                      <Link
+                        href="/signup"
+                        className="inline-flex items-center rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                      >
+                        Trade
+                      </Link>
                     </TableCell>
                   </TableRow>
                 );

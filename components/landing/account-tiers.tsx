@@ -86,7 +86,7 @@ export function AccountTiers() {
               className={cn(
                 "relative flex flex-col rounded-2xl border p-6 sm:p-7",
                 tier.featured
-                  ? "border-primary/35 bg-[linear-gradient(180deg,rgba(0,200,150,0.07),rgba(18,22,31,0)_46%)] shadow-glow"
+                  ? "border-primary/45 bg-[linear-gradient(180deg,rgba(255,207,1,0.09),rgba(255,207,1,0)_46%)] shadow-glow"
                   : "border-line bg-panel",
               )}
             >
@@ -143,7 +143,7 @@ export function AccountTiers() {
                     className="flex items-start gap-2 text-[13px] leading-relaxed text-foreground/85"
                   >
                     <Check
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand"
                       aria-hidden="true"
                     />
                     {feature}

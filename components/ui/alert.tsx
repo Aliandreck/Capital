@@ -6,7 +6,7 @@ type AlertVariant = "error" | "info" | "success";
 
 const variantStyles: Record<AlertVariant, string> = {
   error: "border-loss/25 bg-loss/[0.07] text-loss",
-  info: "border-primary/25 bg-primary/[0.06] text-primary",
+  info: "border-primary/25 bg-primary/[0.06] text-brand",
   success: "border-brand/25 bg-brand/[0.07] text-brand",
 };
 

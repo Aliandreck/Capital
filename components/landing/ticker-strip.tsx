@@ -70,7 +70,7 @@ export function TickerStrip() {
         <div className="flex items-center gap-4">
           <div className="hidden shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.14em] text-muted-foreground lg:flex">
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-            Simulated feed
+            Demo feed
           </div>
 
           <div className="ticker-mask group relative min-w-0 flex-1 overflow-hidden">
@@ -94,7 +94,7 @@ export function TickerStrip() {
 
           <Link
             href="/signup"
-            className="hidden shrink-0 items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/80 sm:inline-flex"
+            className="hidden shrink-0 items-center gap-1 text-xs font-medium text-brand transition-colors hover:text-brand/80 sm:inline-flex"
           >
             Open account
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

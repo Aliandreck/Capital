@@ -161,13 +161,13 @@ supabase/schema.sql
 proxy.ts
 ```
 
-Design tokens live in `app/globals.css` as HSL CSS variables with light values in `:root` and dark overrides in `.dark`, exposed through `tailwind.config.ts` (`brand`, `panel`, `line`, `loss`, …). The dark palette is the original look: base `#0B0E14`, panels `#12161F`, accent `#00C896`, negative `#FF5A5F`, text `#F5F7FA` / muted `#8A93A6`, borders `#1E2533`.
+Design tokens live in `app/globals.css` as HSL CSS variables with light values in `:root` and dark overrides in `.dark`, exposed through `tailwind.config.ts` (`brand`, `panel`, `line`, `loss`, …). The palette is a bold yellow-on-dark trading look: accent `#FFCF01` (black text on yellow, darker gold `#996F00` for brand text in light mode), dark base `#070E20`, panels `#101A31`, light base `#FAFAFA`, negative `#FF5A5A` (dark) / `#D02B2B` (light), text `#F5F7FA` / muted `#8A93A6`, borders `#1C2540`.
 
 ---
 
 ## Known limitations
 
-- Supabase end-to-end auth could not be exercised in the build environment used to create this prototype because no project credentials were available. Configure `.env.local` and step through signup → email confirmation → login to verify.
+- Auth is wired to Supabase through `@supabase/ssr`. Add your project URL and anon/publishable key to `.env.local`, run `supabase/schema.sql` once, and confirm your project's email settings (signup requires email confirmation unless disabled in the Supabase dashboard).
 - The dashboard is a single overview screen; secondary nav items are intentional placeholders.
 - Mock quotes are generated locally per browser tab, so two tabs will not agree on prices.
 - No real order execution, deposits/withdrawals, KYC, admin panel, payments, or broker/WebSocket integration — by design.

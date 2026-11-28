@@ -84,7 +84,7 @@ export function SiteFooter() {
               </p>
               <Link
                 href="/signup"
-                className="mt-4 inline-flex rounded-md text-[13px] font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-4 inline-flex rounded-md text-[13px] font-medium text-brand transition-colors hover:text-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Open an account →
               </Link>

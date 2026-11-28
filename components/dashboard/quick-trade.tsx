@@ -52,12 +52,12 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
       return;
     }
     if (lotsValue > 50) {
-      setLotError("Maximum 50 lots in this prototype.");
+      setLotError("Maximum 50 lots.");
       return;
     }
     setLotError(null);
 
-    toast("Demo only — order execution not enabled yet", {
+    toast("Trading isn't enabled in this demo", {
       description: `${side === "buy" ? "Buy" : "Sell"} ${lotsValue.toFixed(2)} lots of ${symbol} was not sent to any broker.`,
     });
   }
@@ -102,9 +102,9 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
               onClick={() => setSide("buy")}
               aria-pressed={side === "buy"}
               className={cn(
-                "h-10 rounded-lg border text-[13px] font-medium transition-colors",
+                "h-10 rounded-lg border text-[13px] font-semibold transition-colors",
                 side === "buy"
-                  ? "border-brand/40 bg-brand/10 text-brand"
+                  ? "border-primary bg-primary text-primary-foreground shadow-[0_4px_16px_-6px_rgba(255,207,1,0.6)]"
                   : "border-line text-muted-foreground hover:border-line/80 hover:text-foreground",
               )}
             >
@@ -115,9 +115,9 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
               onClick={() => setSide("sell")}
               aria-pressed={side === "sell"}
               className={cn(
-                "h-10 rounded-lg border text-[13px] font-medium transition-colors",
+                "h-10 rounded-lg border text-[13px] font-semibold transition-colors",
                 side === "sell"
-                  ? "border-loss/40 bg-loss/10 text-loss"
+                  ? "border-loss bg-loss text-background shadow-[0_4px_16px_-6px_rgba(255,90,90,0.55)]"
                   : "border-line text-muted-foreground hover:border-line/80 hover:text-foreground",
               )}
             >
@@ -162,7 +162,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
                   className={cn(
                     "rounded-md border px-2 py-1 font-mono text-[10px] transition-colors",
                     lots === preset
-                      ? "border-primary/40 bg-primary/10 text-primary"
+                      ? "border-primary/40 bg-primary/10 text-brand"
                       : "border-line text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -247,8 +247,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
           </Button>
 
           <p className="text-center text-[10px] leading-relaxed text-muted-foreground/60">
-            Demo only — no order is sent to a broker. SL / TP are decorative in
-            this prototype.
+            Demo only — no order is sent to a broker. SL / TP are not enforced.
           </p>
         </form>
       </CardContent>

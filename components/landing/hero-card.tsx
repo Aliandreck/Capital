@@ -17,7 +17,7 @@ const candles = generateCandles({
 
 export function HeroCard() {
   return (
-    <div className="relative mx-auto w-full max-w-[520px]">
+    <div className="relative mx-auto w-full max-w-[520px] lg:max-w-[540px] lg:scale-[1.04]">
       <div
         aria-hidden="true"
         className="absolute -inset-8 rounded-[2.5rem] bg-primary/[0.055] blur-3xl"
@@ -140,7 +140,7 @@ export function HeroCard() {
 
       <div className="absolute -bottom-5 right-6 hidden items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.08] px-3 py-2 shadow-panel backdrop-blur sm:flex">
         <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-        <p className="text-[11px] font-medium text-primary">
+        <p className="text-[11px] font-medium text-brand">
           Live demo feed · simulated
         </p>
       </div>

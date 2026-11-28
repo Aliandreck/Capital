@@ -31,9 +31,9 @@ export function Hero() {
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent"
       />
 
-      <div className="container relative py-16 sm:py-20 lg:py-28">
+      <div className="container relative py-16 sm:py-24 lg:py-32">
         <div className="grid items-center gap-16 lg:grid-cols-[1.04fr_0.96fr] lg:gap-12">
-          <div className="max-w-[36rem]">
+          <div className="max-w-[38rem]">
             <div className="inline-flex items-center gap-2 rounded-full border border-line bg-panel/80 px-3 py-1.5 text-[11px] text-muted-foreground">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-pulse-dot rounded-full bg-primary" />
@@ -45,11 +45,11 @@ export function Hero() {
               </span>
             </div>
 
-            <h1 className="mt-6 text-[2.6rem] font-semibold leading-[1.0] sm:text-[3.5rem] lg:text-[4.1rem]">
+            <h1 className="mt-6 text-[2.75rem] font-semibold leading-[0.98] sm:text-[3.75rem] lg:text-[4.75rem]">
               <span className="heading-gradient block">Trade the</span>
               <span className="heading-gradient relative inline-block">
                 world&apos;s markets
-                <span className="text-primary">.</span>
+                <span className="text-brand">.</span>
                 <span
                   aria-hidden="true"
                   className="absolute -bottom-1 left-0 h-[3px] w-full rounded-full bg-gradient-to-r from-primary/80 via-primary/40 to-transparent"
@@ -63,23 +63,23 @@ export function Hero() {
               trade ticket — built for people who take markets seriously.
             </p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg" className="group">
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <Button asChild size="lg" className="group px-6 py-3">
                 <Link href="/signup">
-                  Create free account
+                  Create account
                   <ArrowRight
                     className="transition-transform group-hover:translate-x-0.5"
                     aria-hidden="true"
                   />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/login">Try demo</Link>
+              <Button asChild size="lg" variant="outline" className="px-6 py-3">
+                <Link href="/login">Try free demo</Link>
               </Button>
             </div>
 
             <p className="mt-4 text-[11px] text-muted-foreground/70">
-              No deposit required · This is a prototype with simulated data.
+              No deposit required · Demo account with simulated data.
             </p>
 
             <ul className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line/70 pt-6">
@@ -88,7 +88,7 @@ export function Hero() {
                   key={label}
                   className="flex items-center gap-2 text-xs text-muted-foreground"
                 >
-                  <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                   {label}
                 </li>
               ))}

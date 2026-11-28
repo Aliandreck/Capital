@@ -73,12 +73,6 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
               <Badge variant="outline" className="text-[9px]">
                 {instrument.category}
               </Badge>
-              <Badge
-                variant="outline"
-                className="hidden text-[9px] sm:inline-flex"
-              >
-                Simulated
-              </Badge>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               {instrument.name}
@@ -142,7 +136,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
         </div>
         <div className="flex items-center justify-between gap-3 px-2 pt-2 text-[10px] text-muted-foreground/60">
           <span>
-            Simulated OHLC · {timeframe.label} candles
+            OHLC · {timeframe.label} candles
           </span>
           <span className="hidden sm:inline">Last candle updates live</span>
         </div>

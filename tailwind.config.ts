@@ -57,7 +57,7 @@ const config: Config = {
         brand: {
           DEFAULT: "hsl(var(--brand))",
           dim: "hsl(var(--brand-dim))",
-          deep: "#06251D",
+          deep: "#2b2405",
         },
         loss: {
           DEFAULT: "hsl(var(--loss))",
@@ -87,7 +87,7 @@ const config: Config = {
       boxShadow: {
         panel: "var(--shadow-panel)",
         float: "var(--shadow-float)",
-        glow: "0 0 0 1px rgba(0,200,150,0.25), 0 12px 40px -12px rgba(0,200,150,0.25)",
+        glow: "0 0 0 1px rgba(255,207,1,0.3), 0 12px 40px -12px rgba(255,207,1,0.3)",
       },
       keyframes: {
         marquee: {

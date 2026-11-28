@@ -24,7 +24,7 @@ function Metric({
         {label}
       </p>
       <p
-        className={`font-mono text-lg font-medium tabular-nums text-foreground ${valueClassName ?? ""}`}
+        className={`font-mono text-xl font-medium tabular-nums text-foreground ${valueClassName ?? ""}`}
       >
         {value}
       </p>
@@ -40,7 +40,7 @@ export function AccountSummary() {
   return (
     <Card className="overflow-hidden">
       <div className="lg:grid lg:grid-cols-[1.45fr_repeat(4,1fr)] lg:divide-x lg:divide-line/70">
-        <div className="p-5">
+        <div className="relative bg-[radial-gradient(ellipse_at_top_left,rgba(255,207,1,0.09),transparent_65%)] p-5">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
               Total balance
@@ -63,7 +63,7 @@ export function AccountSummary() {
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Tooltip content="Deposits are disabled in this prototype">
+            <Tooltip content="Deposits are disabled in the demo">
               <span tabIndex={0} className="inline-flex rounded-lg">
                 <Button size="sm" disabled aria-describedby="deposit-note">
                   <Plus aria-hidden="true" />
@@ -79,7 +79,7 @@ export function AccountSummary() {
               id="deposit-note"
               className="text-[10px] text-muted-foreground/60"
             >
-              Simulated funds
+              Demo funds
             </span>
           </div>
         </div>
@@ -104,7 +104,7 @@ export function AccountSummary() {
           <Metric
             label="Margin level"
             value={`${account.marginLevel.toFixed(2)}%`}
-            hint="Healthy · simulated"
+            hint="Healthy"
           />
         </div>
       </div>

@@ -71,12 +71,12 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
           <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <Zap className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               Instant execution*
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck
-                className="h-3.5 w-3.5 text-primary"
+                className="h-3.5 w-3.5 text-brand"
                 aria-hidden="true"
               />
               Segregated funds*
@@ -115,7 +115,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div className="flex flex-1 items-start justify-center px-5 pb-12 pt-2 sm:items-center sm:px-8 lg:pt-0">
-          <div className="w-full max-w-[420px]">{children}</div>
+          <div className="w-full max-w-[460px] rounded-2xl border border-line bg-panel p-6 shadow-panel sm:max-w-[500px] sm:p-8">
+            {children}
+          </div>
         </div>
 
         <footer className="px-5 pb-6 text-center text-[11px] text-muted-foreground/60 sm:px-8">

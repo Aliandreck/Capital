@@ -6,120 +6,120 @@
   :root {
     color-scheme: light;
 
-    --background: 220 33% 97%;
-    --foreground: 222 35% 8%;
+    --background: 0 0% 98%;
+    --foreground: 0 0% 4%;
     --card: 0 0% 100%;
-    --card-foreground: 222 35% 8%;
+    --card-foreground: 0 0% 4%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 35% 8%;
-    --primary: 163 94% 24%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 220 25% 94%;
-    --secondary-foreground: 222 35% 8%;
-    --muted: 220 25% 95%;
-    --muted-foreground: 220 11% 40%;
-    --accent: 220 25% 94%;
-    --accent-foreground: 222 35% 8%;
-    --destructive: 357 76% 46%;
+    --popover-foreground: 0 0% 4%;
+    --primary: 49 100% 50%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 0 0% 95%;
+    --secondary-foreground: 0 0% 4%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 43%;
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 4%;
+    --destructive: 0 71% 53%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 24% 89%;
-    --input: 220 24% 89%;
-    --ring: 163 94% 24%;
-    --radius: 0.875rem;
+    --border: 0 0% 89%;
+    --input: 0 0% 89%;
+    --ring: 45 100% 30%;
+    --radius: 1rem;
 
-    --brand: 163 94% 24%;
-    --brand-dim: 163 88% 18%;
-    --loss: 357 76% 46%;
-    --loss-dim: 357 72% 38%;
+    --brand: 45 100% 30%;
+    --brand-dim: 42 100% 24%;
+    --loss: 0 71% 53%;
+    --loss-dim: 0 68% 45%;
     --panel: 0 0% 100%;
-    --panel-raised: 220 33% 98%;
-    --panel-soft: 220 33% 96%;
-    --line: 220 24% 89%;
+    --panel-raised: 0 0% 99%;
+    --panel-soft: 0 0% 96%;
+    --line: 0 0% 89%;
 
-    --dot-color: rgba(15, 23, 42, 0.1);
-    --heading-from: #0f1219;
-    --heading-to: #5b6475;
+    --dot-color: rgba(10, 10, 10, 0.1);
+    --heading-from: #0a0a0a;
+    --heading-to: #6b6b6b;
 
-    --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04),
-      0 14px 34px -26px rgba(15, 23, 42, 0.35);
-    --shadow-float: 0 32px 80px -40px rgba(15, 23, 42, 0.35);
+    --shadow-panel: 0 1px 2px rgba(10, 10, 10, 0.04),
+      0 14px 34px -26px rgba(10, 10, 10, 0.35);
+    --shadow-float: 0 32px 80px -40px rgba(10, 10, 10, 0.35);
 
-    --scrollbar-track: #f1f4f9;
-    --scrollbar-thumb: #cbd5e1;
-    --scrollbar-thumb-hover: #94a3b8;
+    --scrollbar-track: #f5f5f5;
+    --scrollbar-thumb: #d4d4d4;
+    --scrollbar-thumb-hover: #b0b0b0;
 
-    --chart-grid: rgba(15, 23, 42, 0.08);
-    --chart-axis: #e2e8f0;
-    --chart-text: #64748b;
-    --chart-crosshair: rgba(100, 116, 139, 0.4);
-    --chart-label-bg: #e2e8f0;
-    --chart-label-text: #0f1219;
-    --chart-price-line: rgba(100, 116, 139, 0.5);
-    --chart-up: #047857;
+    --chart-grid: rgba(10, 10, 10, 0.08);
+    --chart-axis: #e4e4e4;
+    --chart-text: #6e6e6e;
+    --chart-crosshair: rgba(110, 110, 110, 0.4);
+    --chart-label-bg: #e4e4e4;
+    --chart-label-text: #0a0a0a;
+    --chart-price-line: rgba(110, 110, 110, 0.5);
+    --chart-up: #a67c00;
     --chart-down: #d22b32;
-    --chart-wick-up: rgba(4, 120, 87, 0.7);
+    --chart-wick-up: rgba(166, 124, 0, 0.7);
     --chart-wick-down: rgba(210, 43, 50, 0.7);
-    --chart-grid-line: #e2e8f0;
-    --illustration-line: #94a3b8;
+    --chart-grid-line: #e4e4e4;
+    --illustration-line: #9ca3af;
   }
 
   .dark {
     color-scheme: dark;
 
-    --background: 222 29% 6%;
+    --background: 223 64% 8%;
     --foreground: 220 33% 97%;
-    --card: 222 27% 10%;
+    --card: 223 50% 11%;
     --card-foreground: 220 33% 97%;
-    --popover: 222 28% 9%;
+    --popover: 222 52% 10%;
     --popover-foreground: 220 33% 97%;
-    --primary: 165 100% 39%;
-    --primary-foreground: 168 84% 5%;
-    --secondary: 221 24% 15%;
+    --primary: 49 100% 50%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 223 45% 16%;
     --secondary-foreground: 220 33% 97%;
-    --muted: 221 20% 15%;
-    --muted-foreground: 219 14% 60%;
-    --accent: 221 24% 16%;
+    --muted: 222 44% 14%;
+    --muted-foreground: 220 15% 61%;
+    --accent: 222 38% 16%;
     --accent-foreground: 220 33% 97%;
-    --destructive: 358 100% 68%;
+    --destructive: 0 100% 66%;
     --destructive-foreground: 0 0% 100%;
-    --border: 221 26% 16%;
-    --input: 221 24% 18%;
-    --ring: 165 100% 39%;
+    --border: 221 36% 17%;
+    --input: 221 36% 20%;
+    --ring: 49 100% 55%;
 
-    --brand: 165 100% 39%;
-    --brand-dim: 164 100% 33%;
-    --loss: 358 100% 68%;
-    --loss-dim: 357 69% 56%;
-    --panel: 222 27% 10%;
-    --panel-raised: 222 26% 12%;
-    --panel-soft: 221 28% 8%;
-    --line: 221 26% 16%;
+    --brand: 49 100% 50%;
+    --brand-dim: 45 100% 42%;
+    --loss: 0 100% 66%;
+    --loss-dim: 0 80% 55%;
+    --panel: 223 50% 11%;
+    --panel-raised: 223 48% 14%;
+    --panel-soft: 222 57% 9%;
+    --line: 221 36% 17%;
 
-    --dot-color: rgba(138, 147, 166, 0.16);
+    --dot-color: rgba(140, 150, 170, 0.16);
     --heading-from: #f5f7fa;
-    --heading-to: #a9b2c4;
+    --heading-to: #b8c0d0;
 
     --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset,
       0 18px 40px -24px rgba(0, 0, 0, 0.8);
     --shadow-float: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
 
-    --scrollbar-track: #0b0e14;
-    --scrollbar-thumb: #232b3b;
-    --scrollbar-thumb-hover: #2f394d;
+    --scrollbar-track: #070e20;
+    --scrollbar-thumb: #202b44;
+    --scrollbar-thumb-hover: #2c3a58;
 
-    --chart-grid: rgba(30, 37, 51, 0.6);
-    --chart-axis: #1e2533;
-    --chart-text: #8a93a6;
-    --chart-crosshair: rgba(138, 147, 166, 0.4);
-    --chart-label-bg: #1e2533;
+    --chart-grid: rgba(28, 38, 60, 0.65);
+    --chart-axis: #1c263c;
+    --chart-text: #8c96aa;
+    --chart-crosshair: rgba(140, 150, 170, 0.4);
+    --chart-label-bg: #1c263c;
     --chart-label-text: #f5f7fa;
-    --chart-price-line: rgba(138, 147, 166, 0.45);
-    --chart-up: #00c896;
-    --chart-down: #ff5a5f;
-    --chart-wick-up: rgba(0, 200, 150, 0.7);
-    --chart-wick-down: rgba(255, 90, 95, 0.7);
-    --chart-grid-line: #1e2533;
-    --illustration-line: #2a3446;
+    --chart-price-line: rgba(140, 150, 170, 0.45);
+    --chart-up: #ffcf01;
+    --chart-down: #ff5a5a;
+    --chart-wick-up: rgba(255, 207, 1, 0.75);
+    --chart-wick-down: rgba(255, 90, 90, 0.7);
+    --chart-grid-line: #1c263c;
+    --illustration-line: #2e3a52;
   }
 
   * {
@@ -145,7 +145,7 @@
   }
 
   ::selection {
-    background: rgba(0, 200, 150, 0.28);
+    background: rgba(255, 207, 1, 0.35);
     color: hsl(var(--foreground));
   }
 

@@ -35,9 +35,9 @@ export function TrustRow() {
           {items.map(({ icon: Icon, value, label }) => (
             <div key={value} className="bg-panel p-5 sm:p-6">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/20 bg-primary/[0.08]">
-                <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+                <Icon className="h-4 w-4 text-brand" aria-hidden="true" />
               </div>
-              <p className="mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
+              <p className="mt-4 text-xl font-semibold tracking-tight text-brand sm:text-2xl">
                 {value}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">

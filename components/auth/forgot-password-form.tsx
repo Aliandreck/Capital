@@ -77,11 +77,11 @@ export function ForgotPasswordForm() {
     return (
       <div className="space-y-6 text-center">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-primary/30 bg-primary/10">
-          <Mail className="h-6 w-6 text-primary" aria-hidden="true" />
+          <Mail className="h-6 w-6 text-brand" aria-hidden="true" />
         </div>
         <div className="space-y-2.5">
           <p className="eyebrow">Reset requested</p>
-          <h2 className="text-[26px] font-semibold leading-tight">
+          <h2 className="text-3xl font-semibold leading-tight">
             Check your email
           </h2>
           <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -119,7 +119,7 @@ export function ForgotPasswordForm() {
     <div className="space-y-6">
       <div>
         <p className="eyebrow mb-2.5">Account recovery</p>
-        <h2 className="text-[26px] font-semibold leading-tight">
+        <h2 className="text-3xl font-semibold leading-tight">
           Reset your password
         </h2>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -186,7 +186,7 @@ export function ForgotPasswordForm() {
         Remembered it?{" "}
         <Link
           href="/login"
-          className="font-medium text-primary transition-colors hover:text-primary/80"
+          className="font-medium text-brand transition-colors hover:text-brand/80"
         >
           Back to log in
         </Link>

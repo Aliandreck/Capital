@@ -40,13 +40,13 @@ export function Wordmark({
         <span
           aria-hidden="true"
           className={cn(
-            "relative grid shrink-0 place-items-center overflow-hidden border border-primary/35 bg-[linear-gradient(145deg,rgba(0,200,150,0.18),rgba(0,200,150,0.04))] shadow-[0_0_22px_-8px_rgba(0,200,150,0.55)]",
+            "relative grid shrink-0 place-items-center overflow-hidden border border-primary/40 bg-[linear-gradient(145deg,rgba(255,207,1,0.22),rgba(255,207,1,0.05))] shadow-[0_0_22px_-8px_rgba(255,207,1,0.55)]",
             styles.mark,
           )}
         >
           <span
             className={cn(
-              "font-mono font-semibold leading-none tracking-tight text-primary",
+              "font-mono font-semibold leading-none tracking-tight text-brand",
               styles.markText,
             )}
           >
@@ -62,7 +62,7 @@ export function Wordmark({
         )}
       >
         capital
-        <span className="text-primary">T</span>
+        <span className="text-brand">T</span>
       </span>
     </span>
   );

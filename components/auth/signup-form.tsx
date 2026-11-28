@@ -176,11 +176,11 @@ export function SignupForm({ nextPath }: SignupFormProps) {
     return (
       <div className="space-y-6 text-center">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-primary/30 bg-primary/10">
-          <Mail className="h-6 w-6 text-primary" aria-hidden="true" />
+          <Mail className="h-6 w-6 text-brand" aria-hidden="true" />
         </div>
         <div className="space-y-2.5">
           <p className="eyebrow">One more step</p>
-          <h2 className="text-[26px] font-semibold leading-tight">
+          <h2 className="text-3xl font-semibold leading-tight">
             Check your inbox
           </h2>
           <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -193,7 +193,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
             Already registered?{" "}
             <Link
               href="/login"
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-brand hover:underline"
             >
               Log in instead
             </Link>
@@ -246,7 +246,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
     <div className="space-y-6">
       <div>
         <p className="eyebrow mb-2.5">Get started</p>
-        <h2 className="text-[26px] font-semibold leading-tight">
+        <h2 className="text-3xl font-semibold leading-tight">
           Open your capitalT account
         </h2>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -262,7 +262,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
           <span className="w-full border-t border-line" />
         </div>
         <div className="relative flex justify-center text-[11px] uppercase tracking-[0.14em]">
-          <span className="bg-background px-3 text-muted-foreground">
+          <span className="bg-panel px-3 text-muted-foreground">
             or with email
           </span>
         </div>
@@ -446,7 +446,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
         Already have an account?{" "}
         <Link
           href="/login"
-          className="font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="font-medium text-brand transition-colors hover:text-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Log in
         </Link>

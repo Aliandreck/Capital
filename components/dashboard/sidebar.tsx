@@ -56,7 +56,7 @@ function AccountChip({ email }: { email: string }) {
   return (
     <div className="mx-3 mt-4 rounded-xl border border-line bg-panel p-3">
       <div className="flex items-center gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-[11px] font-semibold uppercase text-primary">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-[11px] font-semibold uppercase text-brand">
           {initial}
         </span>
         <div className="min-w-0">
@@ -102,7 +102,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             className={cn(
               "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition-colors",
               active
-                ? "bg-foreground/[0.055] font-medium text-foreground"
+                ? "bg-primary/[0.09] font-medium text-foreground ring-1 ring-inset ring-primary/20"
                 : "text-muted-foreground hover:bg-foreground/[0.035] hover:text-foreground",
             )}
           >
@@ -113,7 +113,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
               />
             ) : null}
             <Icon
-              className={cn("h-4 w-4 shrink-0", active && "text-primary")}
+              className={cn("h-4 w-4 shrink-0", active && "text-brand")}
               aria-hidden="true"
             />
             {item.label}
@@ -168,14 +168,14 @@ function SidebarBody({
               />
             </div>
             <p className="mt-2 text-[10px] text-muted-foreground/60">
-              {demoAccount.accountNumber} · Simulated
+              {demoAccount.accountNumber}
             </p>
           </div>
         </div>
       </div>
 
       <div className="shrink-0 border-t border-line/70 p-3">
-        <div className="flex items-center gap-2 rounded-lg bg-primary/[0.05] px-3 py-2.5">
+        <div className="flex items-center gap-2 rounded-lg border border-primary/15 bg-primary/[0.06] px-3 py-2.5">
           <Badge variant="success" className="px-1.5 text-[9px]">
             Demo
           </Badge>
@@ -190,7 +190,7 @@ function SidebarBody({
 
 export function Sidebar({ email }: { email: string }) {
   return (
-    <aside className="fixed bottom-0 left-0 top-9 z-30 hidden w-64 border-r border-line/70 lg:block">
+    <aside className="fixed bottom-0 left-0 top-0 z-30 hidden w-64 border-r border-line/70 lg:block">
       <SidebarBody email={email} />
     </aside>
   );

@@ -29,13 +29,13 @@ export function DashboardView() {
             Your trading overview
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Simulated account · prices refresh locally every few seconds.
+            Demo account · simulated prices refresh every few seconds.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 text-[11px] text-muted-foreground">
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-            Simulated feed
+            Demo feed
           </span>
           <Badge variant="outline" className="text-[9px]">
             USD
@@ -63,6 +63,12 @@ export function DashboardView() {
           <OpenPositions />
         </div>
       </div>
+
+      <p className="px-1 text-[10px] leading-relaxed text-muted-foreground/60">
+        Demo environment — balances, prices, and trades are simulated and not
+        real market data. Nothing here is investment advice. Trading involves
+        significant risk.
+      </p>
     </div>
   );
 }

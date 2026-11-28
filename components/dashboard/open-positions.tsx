@@ -69,8 +69,8 @@ function EmptyIllustration() {
 
 export function OpenPositions() {
   function openDemoTrade() {
-    toast("Demo only — order execution not enabled yet", {
-      description: "Positions stay empty in this prototype.",
+    toast("Trading isn't enabled in this demo", {
+      description: "No order is sent anywhere — positions stay empty.",
     });
   }
 
@@ -102,7 +102,7 @@ export function OpenPositions() {
           className="mt-5"
           onClick={openDemoTrade}
         >
-          Open demo trade
+          Open a trade
         </Button>
       </CardContent>
     </Card>

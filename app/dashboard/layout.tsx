@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 
-import { PrototypeBanner } from "@/components/dashboard/prototype-banner";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
@@ -34,15 +33,13 @@ export default async function DashboardLayout({
   return (
     <MarketProvider>
       <div className="min-h-screen bg-background">
-        <PrototypeBanner />
-
         <Sidebar email={email} />
 
         <div className="flex min-h-screen flex-col lg:pl-64">
           <Topbar email={email} />
           <main
             id="main"
-            className="flex-1 bg-[radial-gradient(ellipse_at_top,rgba(0,200,150,0.03),transparent_55%)] px-4 pb-10 pt-5 sm:px-6 lg:px-8"
+            className="flex-1 bg-[radial-gradient(ellipse_at_top,rgba(255,207,1,0.045),transparent_55%)] px-4 pb-10 pt-5 sm:px-6 lg:px-8"
           >
             {children}
           </main>

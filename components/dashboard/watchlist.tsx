@@ -81,7 +81,7 @@ export function Watchlist({
                   className={cn(
                     "grid h-8 w-8 shrink-0 place-items-center rounded-lg border font-mono text-[10px] font-semibold",
                     selected
-                      ? "border-primary/30 bg-primary/10 text-primary"
+                      ? "border-primary/30 bg-primary/10 text-brand"
                       : "border-line bg-foreground/[0.03] text-foreground/60",
                   )}
                 >
@@ -92,7 +92,7 @@ export function Watchlist({
                   <span className="flex items-center gap-1.5">
                     <span className="text-[13px] font-medium">{symbol}</span>
                     {selected ? (
-                      <span className="text-[9px] uppercase tracking-wide text-primary">
+                      <span className="text-[9px] uppercase tracking-wide text-brand">
                         Selected
                       </span>
                     ) : null}
@@ -133,7 +133,7 @@ export function Watchlist({
                 description: "Only the five demo instruments are available.",
               })
             }
-            className="text-[10px] font-medium text-primary/80 transition-colors hover:text-primary"
+            className="text-[10px] font-medium text-brand/80 transition-colors hover:text-brand"
           >
             Explore markets
           </button>

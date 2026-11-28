@@ -26,18 +26,18 @@ const navLinks = [
 export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-line/60 bg-background/80 backdrop-blur-xl">
-      <div className="container flex h-16 items-center justify-between gap-6">
+      <div className="container flex h-16 items-center justify-between gap-6 lg:h-20">
         <Link
           href="/"
           aria-label="capitalT home"
           className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Wordmark />
+          <Wordmark size="lg" />
         </Link>
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-8 md:flex"
         >
           {navLinks.map((link) => (
             <Link

@@ -45,7 +45,7 @@ export function Topbar({ email }: { email: string }) {
   }
 
   return (
-    <div className="sticky top-9 z-30 flex h-16 items-center gap-2 border-b border-line/70 bg-background/85 px-3 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
+    <div className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line/70 bg-background/85 px-3 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
       <MobileSidebar email={email} />
 
       <Link
@@ -82,7 +82,7 @@ export function Topbar({ email }: { email: string }) {
           className="mr-1 hidden items-center gap-1.5 md:inline-flex"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-          Simulated
+          Demo data
         </Badge>
 
         <ThemeToggle />
@@ -116,7 +116,7 @@ export function Topbar({ email }: { email: string }) {
                   <div className="flex items-start gap-2.5">
                     <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-line bg-panel-soft">
                       <ShieldCheck
-                        className="h-3 w-3 text-primary"
+                        className="h-3 w-3 text-brand"
                         aria-hidden="true"
                       />
                     </span>
@@ -145,7 +145,7 @@ export function Topbar({ email }: { email: string }) {
               className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-foreground/[0.03] py-1 pl-1 pr-1.5 text-xs transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2.5"
               aria-label="Account menu"
             >
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/15 text-[11px] font-semibold uppercase text-primary">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/15 text-[11px] font-semibold uppercase text-brand">
                 {initial}
               </span>
               <ChevronDown

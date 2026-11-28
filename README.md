@@ -2,9 +2,9 @@
 
 **Trade the world's markets.**
 
-A production-quality Phase 1 frontend prototype for a forex/CFD trading platform. Built with Next.js App Router, TypeScript, Tailwind CSS, and Supabase auth. All market data is simulated client-side; there is no broker connection and no real money anywhere in this project.
+A production-quality frontend prototype for a forex/CFD trading platform. Built with Next.js App Router, TypeScript, Tailwind CSS, and Supabase auth. Market data is simulated by default; optional live forex feeds can be enabled with environment variables. There is no broker connection and no real money anywhere in this project.
 
-> **Prototype — simulated data. No real trading.** Every account, balance, position, and price in the UI is illustrative.
+> **Prototype — simulated data. No real trading.** Every account, balance, position, and price in the UI is illustrative unless you explicitly enable live data.
 
 ---
 
@@ -68,30 +68,47 @@ Deploying? Add the deployed callback URL (`https://your-domain/auth/callback`) t
 | --- | --- |
 | Email/password signup, confirmation, login, logout, forgot/reset password | **Real** — Supabase Auth through `@supabase/ssr`, cookie sessions, `proxy.ts` token refresh |
 | `/dashboard/*` protection | **Real** — unauthenticated visitors are redirected to `/login?next=…` |
-| Profiles table + RLS | **Real** — schema provided in `supabase/schema.sql` |
+| Profiles table + RLS | **Real** — schema provided in `supabase/schema.sql`; editable from `/dashboard/settings` |
 | Session persistence ("Remember me" = 30-day cookie) | **Real** |
-| Prices, spreads, 24h changes | **Mocked** — random walk in [`lib/hooks/use-mock-prices.ts`](lib/hooks/use-mock-prices.ts), seeded from [`lib/mock/markets.ts`](lib/mock/markets.ts). Ticks every 2.4s, clamped to visible precision so the layout never shifts. |
-| Candlestick history | **Mocked** — deterministic OHLC generator in [`lib/mock/ohlc.ts`](lib/mock/ohlc.ts) |
-| Account balance, margin, equity, P&L | **Mocked** — static values in [`lib/mock/account.ts`](lib/mock/account.ts) |
-| Watchlist, notifications | **Mocked** |
-| Quick Trade order ticket | **UI only** — Buy/Sell submits a toast. No order is sent anywhere. Stop loss / take profit inputs are decorative. |
-| Deposit / Withdraw | **Disabled** — tooltip explains deposits are unavailable in the prototype |
-| Google / Apple sign-in | **Disabled** — shown with "Coming soon"; OAuth flows are out of scope |
-| Markets, Trade, Wallet, Positions, Settings pages | **Placeholder nav** — "Soon" badge + toast |
-| Admin, KYC, payments, live broker API, WebSocket feed | **Out of scope for Phase 1** |
+| Prices, spreads, 24h changes | **Simulated by default** — random walk in [`lib/hooks/use-mock-prices.ts`](lib/hooks/use-mock-prices.ts), seeded from [`lib/mock/markets.ts`](lib/mock/markets.ts). Optional Deriv tick stream via `NEXT_PUBLIC_USE_LIVE_DATA=true`. |
+| Candlestick history | **Synthetic by default** — deterministic OHLC generator in [`lib/mock/ohlc.ts`](lib/mock/ohlc.ts). Optional OANDA practice candles through `app/api/candles/route.ts`. |
+| Account balance, margin, equity, P&L | **Simulated, stateful** — starts at $100,000 and updates as you open/close trades, deposit, or withdraw. Persisted in `localStorage` under `capitalt.*`. |
+| Watchlist, notifications | **Stateful demo** — favorites and notification read state persist per browser |
+| Quick Trade | **Simulated execution** — validates lots, shows a confirmation modal with pip value and estimated margin, then stores a position with live P&L. Nothing is sent to a broker. |
+| Close position | **Simulated** — confirmation modal, realized P&L credited/debited to the demo balance, archived in History |
+| Deposit / Withdraw | **Simulated** — method selector, 2-second processing state, balance and transaction log persisted in `localStorage` |
+| Google / Apple sign-in | **UI only** — buttons show a "coming soon" toast; OAuth flows are out of scope |
+| Markets, Wallet, History, Settings pages | **Implemented** — live quotes, funding, closed-trade log, profile/theme/notification preferences |
+| Contact form | **Real validation** — server action; delivers through Resend when `RESEND_API_KEY` is set, otherwise acknowledges locally |
+| Admin, KYC, payments, live broker order API | **Out of scope** |
 
 ### Mock data files
 
 All simulated data lives in one place, marked `// MOCK — replace with real feed`:
 
-- `lib/mock/markets.ts` — 8 instruments (metadata + starting quotes)
-- `lib/mock/account.ts` — demo account summary and notifications
+- `lib/mock/markets.ts` — 12 instruments (10 forex pairs + gold/silver) with pip size, contract size, and starting quotes
+- `lib/mock/account.ts` — decorative landing-card account values
 - `lib/mock/ohlc.ts` — deterministic candle generator
 - `lib/hooks/use-mock-prices.ts` — client-side quote simulation
 
+### Swapping mocks for live forex APIs
+
+Set `NEXT_PUBLIC_USE_LIVE_DATA=true` in `.env.local` and restart. Each feed falls back to its simulated counterpart on error, so the UI never goes blank.
+
+| Feed | Source | Env | Notes |
+| --- | --- | --- | --- |
+| Ticks | Deriv WebSocket (`wss://ws.derivws.com/websockets/v3?app_id=1089`) | `NEXT_PUBLIC_USE_LIVE_DATA=true` | Subscribes to `frxEURUSD`…`frxXAGUSD`; ask is derived from the quote plus each instrument's spread. Exponential backoff (1s, 2s, 4s, capped at 30s), one reconnect toast, then falls back to simulation after 3 failed attempts. |
+| Candles | OANDA practice REST | `OANDA_API_TOKEN` (server-only) | `app/api/candles/route.ts` proxies OANDA so the token never reaches the browser. Falls back to synthetic candles on 4xx/5xx. |
+| News | ForexFactory via rss2json | `NEXT_PUBLIC_USE_LIVE_DATA=true` | Falls back to three static headlines. |
+| Calendar | faireconomy weekly JSON | `NEXT_PUBLIC_USE_LIVE_DATA=true` | Falls back to a static this-week schedule. |
+
+Responses are cached in `sessionStorage` for 60 seconds and fetched client-side with `AbortController`. Keep the flag `false` for deterministic demos.
+
+> **Why OANDA is proxied:** a `NEXT_PUBLIC_*` OANDA token would be bundled into client JavaScript. The server route keeps it private, at the cost of one extra hop.
+
 ### Phase 2
 
-The intended next step is swapping `useMockPrices` for the OANDA demo API. The consuming UI reads quotes through `MarketProvider` / `useMarkets()`, so the feed can be replaced behind that boundary without touching dashboard components.
+The intended next step is real order execution and server-side portfolio state. Quotes are read through `MarketProvider` / `useMarkets()` and trades through `TradingProvider` / `useTrading()`, so both backends can be replaced behind those boundaries without touching dashboard components.
 
 ---
 
@@ -99,7 +116,7 @@ The intended next step is swapping `useMockPrices` for the OANDA demo API. The c
 
 The UI ships with a persisted light and dark theme, implemented with [`next-themes`](https://github.com/pacocoursey/next-themes).
 
-- `components/theme-provider.tsx` wraps the app in `ThemeProvider` (`attribute="class"`, `defaultTheme="dark"`, system detection off).
+- `components/theme-provider.tsx` wraps the app in `ThemeProvider` (`attribute="class"`, `defaultTheme="dark"`, system preference available from Settings).
 - The toggle (`components/theme-toggle.tsx`) appears in the landing navbar, auth header, and dashboard topbar. It reads `resolvedTheme` and switches between `dark` and `light`, and the choice is stored in `localStorage` under `theme`.
 - All brand, panel, line, loss, and chart colors are CSS variables defined for `:root` (light) and overridden in `.dark`, so components use semantic classes (`bg-panel`, `text-muted-foreground`, `border-line`) rather than hard-coded hex values.
 - The auth brand panel is intentionally scoped with `dark` so it stays dark in both themes.
@@ -135,27 +152,32 @@ The UI ships with a persisted light and dark theme, implemented with [`next-them
 
 ```
 app/
+  api/candles/route.ts          # server-side OANDA proxy (optional)
   auth/callback/route.ts        # PKCE code + token_hash exchange
   auth/signout/route.ts         # POST sign-out, clears session cookies
-  dashboard/                    # protected shell, loading skeleton
+  dashboard/                    # protected shell + overview/markets/wallet/history/settings
+  legal/                        # terms, privacy, contact (server action)
   login|signup|forgot-password|reset-password/
   layout.tsx                    # Geist fonts, Toaster, metadata
   page.tsx                      # landing page
   icon.svg                      # capitalT favicon
 components/
-  auth/                         # auth shell + forms
-  dashboard/                    # sidebar, topbar, summary, watchlist, chart, quick trade
+  auth/                         # auth shell + forms + social buttons
+  dashboard/                    # sidebar, topbar, summary, watchlist, chart, trade ticket, views, modals
   landing/                      # navbar, hero, ticker, tiers, markets table, footer
+  legal/                        # contact form
   charts/                       # lightweight-charts wrapper + SVG mini candles
   ui/                           # shadcn-style primitives (button, input, dialog, …)
-  market-provider.tsx           # shared mock quote context
+  market-provider.tsx           # quote context (live or simulated)
+  trading-provider.tsx          # balance, positions, history, favorites, notifications
   theme-provider.tsx            # next-themes provider
   theme-toggle.tsx              # dark/light toggle button
   wordmark.tsx                  # reusable capitalT wordmark
 lib/
   auth/                         # error mapping + redirect sanitizing
-  hooks/use-mock-prices.ts      # simulated live feed
+  hooks/                        # mock/live prices, candles, news, calendar, storage, flash
   mock/                         # markets, account, OHLC
+  trading/                      # types + pip/margin/P&L math
   supabase/                     # browser/server clients, env, middleware
 supabase/schema.sql
 proxy.ts
@@ -168,6 +190,7 @@ Design tokens live in `app/globals.css` as HSL CSS variables with light values i
 ## Known limitations
 
 - Auth is wired to Supabase through `@supabase/ssr`. Add your project URL and anon/publishable key to `.env.local`, run `supabase/schema.sql` once, and confirm your project's email settings (signup requires email confirmation unless disabled in the Supabase dashboard).
-- The dashboard is a single overview screen; secondary nav items are intentional placeholders.
-- Mock quotes are generated locally per browser tab, so two tabs will not agree on prices.
-- No real order execution, deposits/withdrawals, KYC, admin panel, payments, or broker/WebSocket integration — by design.
+- Trading state (balance, positions, history, favorites, notification reads) lives in the browser's `localStorage`; it is per-device and resets when site data is cleared. It is not synced across tabs or to Supabase.
+- Mock quotes are generated locally per browser tab, so two tabs will not agree on prices unless live data is enabled.
+- Live Deriv ticks stream quotes only; order execution remains simulated. OANDA news/calendar feeds are best-effort and may be unavailable.
+- No real order execution, KYC, admin panel, or payments — by design.

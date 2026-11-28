@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
-  ArrowRightLeft,
   ChartCandlestick,
   LayoutDashboard,
   Menu,
@@ -12,7 +12,6 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Wordmark } from "@/components/wordmark";
 import { Badge } from "@/components/ui/badge";
@@ -25,30 +24,26 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useTrading } from "@/components/trading-provider";
 import { demoAccount } from "@/lib/mock/account";
+import { getInstrument } from "@/lib/mock/markets";
+import { marginRequired } from "@/lib/trading/calc";
+import { LEVERAGE } from "@/lib/trading/types";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
   label: string;
   icon: LucideIcon;
-  href?: string;
-  soon?: boolean;
+  href: string;
 };
 
 const navItems: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard, href: "/dashboard" },
-  { label: "Markets", icon: ChartCandlestick, soon: true },
-  { label: "Trade", icon: ArrowRightLeft, soon: true },
-  { label: "Wallet", icon: Wallet, soon: true },
-  { label: "Positions", icon: Receipt, soon: true },
-  { label: "Settings", icon: Settings, soon: true },
+  { label: "Markets", icon: ChartCandlestick, href: "/dashboard/markets" },
+  { label: "Wallet", icon: Wallet, href: "/dashboard/wallet" },
+  { label: "History", icon: Receipt, href: "/dashboard/history" },
+  { label: "Settings", icon: Settings, href: "/dashboard/settings" },
 ];
-
-function announceComingSoon() {
-  toast.info("Coming soon", {
-    description: "This section isn't included in the Phase 1 prototype.",
-  });
-}
 
 function AccountChip({ email }: { email: string }) {
   const initial = email.charAt(0).toUpperCase() || "D";
@@ -60,7 +55,7 @@ function AccountChip({ email }: { email: string }) {
           {initial}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-xs font-medium">Demo account</p>
+          <p className="truncate text-xs font-medium">Standard account</p>
           <p className="truncate text-[10px] text-muted-foreground">{email}</p>
         </div>
       </div>
@@ -69,34 +64,22 @@ function AccountChip({ email }: { email: string }) {
 }
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+
   return (
     <nav aria-label="Dashboard" className="space-y-1 px-3">
       <p className="eyebrow px-3 pb-2 pt-1">Workspace</p>
       {navItems.map((item) => {
         const Icon = item.icon;
-        const active = item.href === "/dashboard";
-
-        if (item.soon) {
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={announceComingSoon}
-              className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.035] hover:text-foreground"
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="flex-1">{item.label}</span>
-              <span className="rounded border border-line px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/60">
-                Soon
-              </span>
-            </button>
-          );
-        }
+        const active =
+          item.href === "/dashboard"
+            ? pathname === "/dashboard"
+            : pathname.startsWith(item.href);
 
         return (
           <Link
             key={item.label}
-            href={item.href ?? "/dashboard"}
+            href={item.href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
@@ -131,8 +114,16 @@ function SidebarBody({
   email: string;
   onNavigate?: () => void;
 }) {
+  const { positions, balance } = useTrading();
+  const usedMargin = positions.reduce((total, position) => {
+    const instrument = getInstrument(position.symbol);
+    return (
+      total +
+      marginRequired(instrument, position.lots, position.openPrice, LEVERAGE)
+    );
+  }, 0);
   const marginUsedPct =
-    (demoAccount.usedMargin / demoAccount.equity) * 100;
+    balance + usedMargin > 0 ? (usedMargin / (balance + usedMargin)) * 100 : 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel-soft">
@@ -163,7 +154,7 @@ function SidebarBody({
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-foreground/[0.06]">
               <div
-                className="h-full rounded-full bg-primary/80"
+                className="h-full rounded-full bg-primary/80 transition-[width] duration-500"
                 style={{ width: `${Math.min(100, marginUsedPct)}%` }}
               />
             </div>
@@ -214,7 +205,7 @@ export function MobileSidebar({ email }: { email: string }) {
       <SheetContent side="left" className="w-[17rem] p-0">
         <SheetHeader className="sr-only">
           <SheetTitle>Dashboard navigation</SheetTitle>
-          <SheetDescription>Navigate the capitalT demo workspace.</SheetDescription>
+          <SheetDescription>Navigate the capitalT workspace.</SheetDescription>
         </SheetHeader>
         <SidebarBody email={email} onNavigate={() => setOpen(false)} />
       </SheetContent>

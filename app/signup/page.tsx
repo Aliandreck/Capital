@@ -10,16 +10,20 @@ export const metadata: Metadata = {
 };
 
 type SignupPageProps = {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{
+    next?: string | string[];
+    plan?: string | string[];
+  }>;
 };
 
 export default async function SignupPage({ searchParams }: SignupPageProps) {
   const params = await searchParams;
   const nextPath = sanitizeNextPath(params.next);
+  const planParam = Array.isArray(params.plan) ? params.plan[0] : params.plan;
 
   return (
     <AuthShell>
-      <SignupForm nextPath={nextPath} />
+      <SignupForm nextPath={nextPath} demoPlan={planParam === "demo"} />
     </AuthShell>
   );
 }

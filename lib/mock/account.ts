@@ -29,25 +29,3 @@ export const demoAccount: AccountSummary = {
   dayPnlPct: 0.41,
   openPositions: 0,
 };
-
-export type MockNotification = {
-  id: string;
-  title: string;
-  body: string;
-  time: string;
-};
-
-export const mockNotifications: MockNotification[] = [
-  {
-    id: "n-1",
-    title: "Welcome to capitalT",
-    body: "This dashboard is a frontend prototype running on simulated data.",
-    time: "Just now",
-  },
-  {
-    id: "n-2",
-    title: "Market data is simulated",
-    body: "Prices tick locally in your browser. No broker feed is connected.",
-    time: "2 h ago",
-  },
-];

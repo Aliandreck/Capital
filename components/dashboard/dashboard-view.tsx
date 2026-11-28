@@ -1,23 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 
 import { useMarkets } from "@/components/market-provider";
+import { useTrading } from "@/components/trading-provider";
+import { isKnownSymbol } from "@/lib/mock/markets";
 import { AccountSummary } from "./account-summary";
 import { ChartPanel } from "./chart-panel";
+import { DashboardSkeleton } from "./dashboard-skeleton";
 import { OpenPositions } from "./open-positions";
 import { QuickTrade } from "./quick-trade";
 import { Watchlist } from "./watchlist";
 
+const FALLBACK_SYMBOL = "XAUUSD";
+
 export function DashboardView() {
   const quotes = useMarkets();
-  const [selectedSymbol, setSelectedSymbol] = useState("XAUUSD");
+  const { ready } = useTrading();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [booted, setBooted] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBooted(true), 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const symbolParam = searchParams.get("symbol");
+  const selectedSymbol = isKnownSymbol(symbolParam)
+    ? (symbolParam as string)
+    : FALLBACK_SYMBOL;
+  const query = searchParams.get("q") ?? "";
   const quote = quotes[selectedSymbol];
 
-  if (!quote) {
-    return null;
+  function setParams(next: { symbol?: string | null; q?: string | null }) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(next)) {
+      if (value === null || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+    const suffix = params.toString();
+    router.replace(suffix ? `/dashboard?${suffix}` : "/dashboard", {
+      scroll: false,
+    });
+  }
+
+  if (!booted || !ready || !quote) {
+    return <DashboardSkeleton />;
   }
 
   return (
@@ -29,7 +63,7 @@ export function DashboardView() {
             Your trading overview
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Demo account · simulated prices refresh every few seconds.
+            Demo account · prices update continuously.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -56,7 +90,9 @@ export function DashboardView() {
           <Watchlist
             quotes={quotes}
             selectedSymbol={selectedSymbol}
-            onSelect={setSelectedSymbol}
+            onSelect={(symbol) => setParams({ symbol })}
+            query={query}
+            onClearQuery={() => setParams({ q: null })}
           />
         </div>
         <div className="xl:col-span-5">

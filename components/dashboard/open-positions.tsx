@@ -1,110 +1,204 @@
 "use client";
 
+import { useState } from "react";
+import { ArrowDownRight, ArrowUpRight, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useMarkets } from "@/components/market-provider";
+import { useTrading } from "@/components/trading-provider";
+import { getInstrument } from "@/lib/mock/markets";
+import { positionPnl } from "@/lib/trading/calc";
+import type { Position } from "@/lib/trading/types";
+import { useFlash } from "@/lib/hooks/use-flash";
+import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
-function EmptyIllustration() {
+function PositionRow({
+  position,
+  onClose,
+}: {
+  position: Position;
+  onClose: (position: Position) => void;
+}) {
+  const quotes = useMarkets();
+  const instrument = getInstrument(position.symbol);
+  const quote = quotes[position.symbol];
+  const currentPrice = quote
+    ? position.side === "buy"
+      ? quote.bid
+      : quote.ask
+    : position.openPrice;
+  const pnl = positionPnl(position, currentPrice, instrument.contractSize);
+  const flash = useFlash(pnl);
+  const positive = pnl >= 0;
+  const pending = Boolean(position.pendingUntil && position.pendingUntil > Date.now());
+  const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
+
   return (
-    <svg
-      width="150"
-      height="104"
-      viewBox="0 0 150 104"
-      fill="none"
-      aria-hidden="true"
+    <div
+      className={cn(
+        "grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b border-line/60 px-4 py-3 last:border-b-0 sm:px-5",
+        pending && "opacity-60",
+      )}
     >
-      <rect
-        x="1"
-        y="1"
-        width="148"
-        height="102"
-        rx="14"
-        stroke="var(--chart-axis)"
-        strokeDasharray="4 6"
-      />
-      <path
-        d="M24 72L52 56L76 62L104 38L126 30"
-        stroke="var(--illustration-line)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M24 78L54 64"
-        stroke="var(--chart-up)"
-        strokeOpacity="0.55"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray="3 4"
-      />
-      <circle
-        cx="104"
-        cy="38"
-        r="4.5"
-        fill="var(--chart-up)"
-        fillOpacity="0.16"
-        stroke="var(--chart-up)"
-        strokeOpacity="0.8"
-      />
-      <circle cx="76" cy="62" r="2" fill="var(--chart-down)" fillOpacity="0.6" />
-      <line
-        x1="20"
-        y1="86"
-        x2="130"
-        y2="86"
-        stroke="var(--chart-axis)"
-        strokeDasharray="2 6"
-      />
-    </svg>
-  );
-}
-
-export function OpenPositions() {
-  function openDemoTrade() {
-    toast("Trading isn't enabled in this demo", {
-      description: "No order is sent anywhere — positions stay empty.",
-    });
-  }
-
-  return (
-    <Card className="flex h-full flex-col">
-      <CardHeader className="flex-row items-start justify-between space-y-0 pb-4">
-        <div className="space-y-1">
-          <CardTitle>Open positions</CardTitle>
-          <CardDescription className="text-xs">
-            Demo account · 0 positions
-          </CardDescription>
-        </div>
-        <Badge variant="outline" className="text-[9px]">
-          None
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Badge
+          variant={position.side === "buy" ? "success" : "destructive"}
+          className="px-1.5 uppercase"
+        >
+          {position.side}
         </Badge>
-      </CardHeader>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[13px] font-medium">
+            {position.symbol}
+            <span className="font-mono text-[10px] font-normal text-muted-foreground">
+              {position.lots.toFixed(2)} lots
+            </span>
+            {pending ? (
+              <span className="text-[9px] uppercase tracking-wide text-brand">
+                Opening…
+              </span>
+            ) : null}
+          </p>
+          <p className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+            Open {formatPrice(position.openPrice, instrument.precision)} · Now{" "}
+            {formatPrice(currentPrice, instrument.precision)}
+          </p>
+        </div>
+      </div>
 
-      <CardContent className="flex flex-1 flex-col items-center justify-center px-6 pb-8 pt-2 text-center">
-        <EmptyIllustration />
-        <p className="mt-5 text-sm font-medium">No open positions</p>
-        <p className="mt-1 max-w-[16rem] text-xs leading-relaxed text-muted-foreground">
-          Trades you open in the demo will appear here with live profit and
-          loss.
-        </p>
+      <div className="flex items-center justify-end gap-2 text-right">
+        <span
+          className={cn(
+            "inline-flex items-center gap-0.5 rounded px-1 font-mono text-[12px] font-medium tabular-nums",
+            positive ? "text-brand" : "text-loss",
+            flash === "flash-up" && "animate-flash-up",
+            flash === "flash-down" && "animate-flash-down",
+          )}
+        >
+          <ChangeIcon className="h-3 w-3" aria-hidden="true" />
+          {formatMoney(pnl)}
+        </span>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="mt-5"
-          onClick={openDemoTrade}
+          onClick={() => onClose(position)}
+          disabled={pending}
+          aria-label={`Close ${position.symbol} position`}
         >
-          Open a trade
+          Close
         </Button>
+      </div>
+    </div>
+  );
+}
+
+export function OpenPositions() {
+  const quotes = useMarkets();
+  const { positions, closePosition } = useTrading();
+  const [closing, setClosing] = useState<Position | null>(null);
+
+  const closingQuote = closing ? quotes[closing.symbol] : null;
+  const closingPrice =
+    closing && closingQuote
+      ? closing.side === "buy"
+        ? closingQuote.bid
+        : closingQuote.ask
+      : closing?.openPrice;
+
+  function handleClose() {
+    if (!closing || closingPrice === undefined) {
+      return;
+    }
+    const pnl = closePosition(closing.id, closingPrice);
+    setClosing(null);
+    if (pnl === null) {
+      toast.error("Position not found");
+      return;
+    }
+    toast(pnl >= 0 ? "Position closed in profit" : "Position closed at a loss", {
+      description: `${closing.symbol} · realized P/L ${formatMoney(pnl)}`,
+    });
+  }
+
+  function focusTicket() {
+    const ticket = document.getElementById("quick-trade");
+    ticket?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById("lot-size")?.focus({ preventScroll: true });
+  }
+
+  return (
+    <Card className="flex h-full flex-col overflow-hidden">
+      <CardHeader className="flex-row items-start justify-between space-y-0 pb-4">
+        <div className="space-y-1">
+          <CardTitle>Open positions</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            {positions.length} open · live P/L
+          </p>
+        </div>
+        <Badge variant="outline" className="text-[9px]">
+          {positions.length}
+        </Badge>
+      </CardHeader>
+
+      <CardContent className="flex flex-1 flex-col px-0 pb-0">
+        {positions.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center pb-6">
+            <EmptyState
+              icon={Wallet}
+              title="No open positions"
+              description="Orders you place from the trade ticket will appear here with live profit and loss."
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={focusTicket}>
+                  Open a trade
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="border-t border-line/60">
+            {positions.map((position) => (
+              <PositionRow
+                key={position.id}
+                position={position}
+                onClose={setClosing}
+              />
+            ))}
+          </div>
+        )}
       </CardContent>
+
+      <ConfirmDialog
+        open={Boolean(closing)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setClosing(null);
+          }
+        }}
+        title={`Close ${closing?.symbol ?? ""} position?`}
+        confirmLabel="Close position"
+        destructive
+        onConfirm={handleClose}
+        description={
+          closing && closingPrice !== undefined ? (
+            <span>
+              You are closing {closing.lots.toFixed(2)} lots at{" "}
+              {formatPrice(closingPrice, getInstrument(closing.symbol).precision)}.
+              This realizes the current profit or loss.
+            </span>
+          ) : null
+        }
+      />
     </Card>
   );
 }

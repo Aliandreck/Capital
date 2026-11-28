@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,14 +12,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useTrading } from "@/components/trading-provider";
 import type { Quote } from "@/lib/hooks/use-mock-prices";
 import { getInstrument } from "@/lib/mock/markets";
+import {
+  marginRequired,
+  pipValuePerLot,
+} from "@/lib/trading/calc";
+import { LEVERAGE } from "@/lib/trading/types";
+import type { TradeSide } from "@/lib/trading/types";
 import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
 const lotPresets = ["0.01", "0.10", "0.50", "1.00"];
-const LEVERAGE = 100;
 
 type QuickTradeProps = {
   symbol: string;
@@ -28,21 +35,27 @@ type QuickTradeProps = {
 
 export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const instrument = getInstrument(symbol);
-  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const { openPosition } = useTrading();
+  const [side, setSide] = useState<TradeSide>("buy");
   const [lots, setLots] = useState("0.10");
   const [stopLoss, setStopLoss] = useState("");
   const [takeProfit, setTakeProfit] = useState("");
   const [lotError, setLotError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const lotsValue = Number.parseFloat(lots);
   const validLots = Number.isFinite(lotsValue) && lotsValue > 0;
-  const exposure = validLots
-    ? lotsValue * instrument.contractSize * quote.ask
+  const price = side === "buy" ? quote.ask : quote.bid;
+  const exposure = validLots ? lotsValue * instrument.contractSize * price : 0;
+  const margin = validLots
+    ? marginRequired(instrument, lotsValue, price, LEVERAGE)
     : 0;
-  const margin = exposure / LEVERAGE;
-  const spreadCost = validLots
-    ? lotsValue * instrument.contractSize * quote.spread
-    : 0;
+  const pipValue = pipValuePerLot(instrument);
+
+  const potential = useMemo(
+    () => (validLots ? pipValue * lotsValue * 20 : 0),
+    [pipValue, lotsValue, validLots],
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,19 +69,32 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
       return;
     }
     setLotError(null);
+    setConfirmOpen(true);
+  }
 
-    toast("Trading isn't enabled in this demo", {
-      description: `${side === "buy" ? "Buy" : "Sell"} ${lotsValue.toFixed(2)} lots of ${symbol} was not sent to any broker.`,
+  function handleConfirm() {
+    const position = openPosition({
+      symbol,
+      side,
+      lots: lotsValue,
+      price,
     });
+    setConfirmOpen(false);
+    toast.success(
+      `${side === "buy" ? "Buy" : "Sell"} ${position.lots.toFixed(2)} ${symbol} opened @ ${formatPrice(position.openPrice, instrument.precision)}`,
+      {
+        description: `Margin ${formatMoney(margin)} · pip value ${formatMoney(pipValue * position.lots)}`,
+      },
+    );
   }
 
   return (
-    <Card className="flex h-full flex-col">
+    <Card id="quick-trade" className="flex h-full flex-col scroll-mt-24">
       <CardHeader className="flex-row items-start justify-between space-y-0 pb-4">
         <div className="space-y-1">
           <CardTitle>Quick trade</CardTitle>
           <CardDescription className="text-xs">
-            Draft an order ticket (not executed)
+            Market order · {symbol}
           </CardDescription>
         </div>
         <Badge variant="outline" className="text-[9px]">
@@ -96,7 +122,11 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Order side">
+          <div
+            className="grid grid-cols-2 gap-2"
+            role="group"
+            aria-label="Order side"
+          >
             <button
               type="button"
               onClick={() => setSide("buy")}
@@ -230,9 +260,9 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Spread cost</dt>
+              <dt className="text-muted-foreground">Pip value</dt>
               <dd className="font-mono tabular-nums text-foreground/90">
-                {formatMoney(spreadCost)}
+                {formatMoney(validLots ? pipValue * lotsValue : pipValue)}
               </dd>
             </div>
           </dl>
@@ -242,15 +272,62 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
             variant={side === "buy" ? "default" : "destructive"}
             className="h-10 w-full"
           >
-            {side === "buy" ? "Place buy order" : "Place sell order"} ·{" "}
-            {validLots ? lotsValue.toFixed(2) : "0.00"} lots
+            {side === "buy" ? "Buy" : "Sell"} {validLots ? lotsValue.toFixed(2) : "0.00"}{" "}
+            {symbol}
           </Button>
 
           <p className="text-center text-[10px] leading-relaxed text-muted-foreground/60">
-            Demo only — no order is sent to a broker. SL / TP are not enforced.
+            Demo order ticket — nothing is sent to a broker.
           </p>
         </form>
       </CardContent>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={`Confirm ${side.toUpperCase()} order`}
+        confirmLabel={`${side === "buy" ? "Buy" : "Sell"} ${lotsValue.toFixed(2)} ${symbol}`}
+        destructive={side === "sell"}
+        onConfirm={handleConfirm}
+        description={
+          <dl className="mt-2 space-y-2 rounded-lg border border-line bg-panel-soft p-3 text-[12px]">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Symbol</dt>
+              <dd className="font-mono font-medium">{symbol}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Side</dt>
+              <dd className={side === "buy" ? "text-brand" : "text-loss"}>
+                {side === "buy" ? "Buy / Long" : "Sell / Short"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Lot size</dt>
+              <dd className="font-mono">{lotsValue.toFixed(2)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Price</dt>
+              <dd className="font-mono">
+                {formatPrice(price, instrument.precision)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Pip value</dt>
+              <dd className="font-mono">
+                {formatMoney(validLots ? pipValue * lotsValue : pipValue)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Est. margin</dt>
+              <dd className="font-mono">{formatMoney(margin)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">P/L on +20 pips</dt>
+              <dd className="font-mono text-brand">{formatMoney(potential)}</dd>
+            </div>
+          </dl>
+        }
+      />
     </Card>
   );
 }

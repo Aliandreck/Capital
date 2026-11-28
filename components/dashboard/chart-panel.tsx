@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
@@ -12,9 +12,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useCandles } from "@/lib/hooks/use-candles";
 import type { Quote } from "@/lib/hooks/use-mock-prices";
 import { getInstrument } from "@/lib/mock/markets";
-import { generateCandles } from "@/lib/mock/ohlc";
+import { formatPips, spreadPips } from "@/lib/trading/calc";
 import { cn, formatPrice, formatSignedPercent } from "@/lib/utils";
 
 const PriceChart = dynamic(
@@ -27,11 +28,11 @@ const PriceChart = dynamic(
 );
 
 const timeframes = [
-  { label: "5m", seconds: 300, volatility: 0.0007 },
-  { label: "15m", seconds: 900, volatility: 0.001 },
-  { label: "1h", seconds: 3600, volatility: 0.0015 },
-  { label: "4h", seconds: 14400, volatility: 0.0022 },
-  { label: "1D", seconds: 86400, volatility: 0.0032 },
+  { label: "5m", seconds: 300, volatility: 0.0007, granularity: "M5" },
+  { label: "15m", seconds: 900, volatility: 0.001, granularity: "M15" },
+  { label: "1h", seconds: 3600, volatility: 0.0015, granularity: "H1" },
+  { label: "4h", seconds: 14400, volatility: 0.0022, granularity: "H4" },
+  { label: "1D", seconds: 86400, volatility: 0.0032, granularity: "D" },
 ] as const;
 
 type Timeframe = (typeof timeframes)[number];
@@ -48,17 +49,14 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
   const timeframe =
     timeframes.find((item) => item.label === timeframeLabel) ?? timeframes[2];
 
-  const candles = useMemo(
-    () =>
-      generateCandles({
-        symbol,
-        lastPrice: instrument.bid,
-        count: 110,
-        intervalSec: timeframe.seconds,
-        volatility: timeframe.volatility,
-      }),
-    [symbol, instrument.bid, timeframe],
-  );
+  const candles = useCandles({
+    symbol,
+    lastPrice: instrument.bid,
+    count: 110,
+    intervalSec: timeframe.seconds,
+    volatility: timeframe.volatility,
+    granularity: timeframe.granularity,
+  });
 
   const positive = quote.changePct >= 0;
   const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
@@ -92,7 +90,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
                 {formatSignedPercent(quote.changePct)}
               </span>
               <span className="text-[10px] text-muted-foreground">
-                Spread {formatPrice(quote.spread, instrument.precision)}
+                Spread {formatPips(spreadPips(instrument, quote.spread))}
               </span>
             </div>
           </div>
@@ -128,7 +126,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
       <CardContent className="flex flex-1 flex-col px-2 pb-3 sm:px-3">
         <div className="min-h-[300px] flex-1">
           <PriceChart
-            candles={candles}
+            candles={candles.candles}
             livePrice={quote.bid}
             precision={instrument.precision}
             intervalSec={timeframe.seconds}
@@ -138,7 +136,13 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           <span>
             OHLC · {timeframe.label} candles
           </span>
-          <span className="hidden sm:inline">Last candle updates live</span>
+          <span className="hidden sm:inline">
+            {candles.loading
+              ? "Loading candles…"
+              : candles.live
+                ? "Live candles · last bar updates"
+                : "Synthetic candles · last bar updates"}
+          </span>
         </div>
       </CardContent>
     </Card>

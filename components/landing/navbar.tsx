@@ -17,10 +17,10 @@ import {
 } from "@/components/ui/sheet";
 
 const navLinks = [
-  { label: "Markets", href: "#markets" },
-  { label: "Accounts", href: "#accounts" },
-  { label: "Platforms", href: "#platforms" },
-  { label: "About", href: "#about" },
+  { label: "Markets", href: "/#markets" },
+  { label: "Accounts", href: "/#accounts" },
+  { label: "Platforms", href: "/#platforms" },
+  { label: "About", href: "/#about" },
 ];
 
 export function Navbar() {

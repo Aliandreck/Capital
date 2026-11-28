@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button";
 import { HeroCard } from "./hero-card";
 
 const proofPoints = [
-  { icon: ChartCandlestick, label: "8 simulated markets" },
+  { icon: ChartCandlestick, label: "12 forex & metals markets" },
   { icon: ShieldCheck, label: "Email-verified accounts" },
-  { icon: BadgeCheck, label: "No real funds at risk" },
+  { icon: BadgeCheck, label: "Practice with zero risk" },
 ];
 
 export function Hero() {
@@ -39,7 +39,7 @@ export function Hero() {
                 <span className="absolute inline-flex h-full w-full animate-pulse-dot rounded-full bg-primary" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
               </span>
-              Forex · Metals · Indices · Crypto
+              Forex · Metals
               <span className="ml-1 rounded-full border border-line px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-muted-foreground/70">
                 Demo
               </span>
@@ -58,9 +58,10 @@ export function Hero() {
             </h1>
 
             <p className="mt-7 max-w-lg text-pretty text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-              One focused workspace for forex, metals, indices and crypto.
-              Institutional-grade tooling, a live watchlist, and a clean
-              trade ticket — built for people who take markets seriously.
+              One focused workspace for major forex pairs and precious
+              metals. Institutional-grade tooling, a live watchlist, and a
+              clean trade ticket — built for people who take markets
+              seriously.
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -74,7 +75,7 @@ export function Hero() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="px-6 py-3">
-                <Link href="/login">Try free demo</Link>
+                <Link href="/signup?plan=demo">Try free demo</Link>
               </Button>
             </div>
 

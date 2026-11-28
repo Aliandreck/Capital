@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 
 import { useMarkets } from "@/components/market-provider";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -15,14 +14,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { instruments } from "@/lib/mock/markets";
+import { formatPips, spreadPips } from "@/lib/trading/calc";
 import { formatPrice, formatSignedPercent } from "@/lib/utils";
 
 const categoryTone: Record<string, string> = {
   Forex: "text-sky-700/80 dark:text-sky-300/80",
   Metals: "text-amber-700/80 dark:text-amber-300/80",
-  Crypto: "text-violet-700/80 dark:text-violet-300/80",
-  Indices: "text-cyan-700/80 dark:text-cyan-300/80",
-  Energies: "text-orange-700/80 dark:text-orange-300/80",
 };
 
 export function MarketsTable() {
@@ -35,11 +32,11 @@ export function MarketsTable() {
           <div className="max-w-xl">
             <p className="eyebrow">Markets</p>
             <h2 className="mt-3 text-[2rem] font-semibold leading-[1.05] sm:text-[2.5rem]">
-              One account. Every market.
+              One account. Twelve markets.
             </h2>
             <p className="mt-4 text-pretty text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-              A snapshot of the instruments available in the demo workspace,
-              with simulated bid/ask pricing that ticks while you watch.
+              Ten forex pairs and two precious metals, with bid/ask
+              pricing that ticks while you watch.
             </p>
           </div>
           <Button asChild variant="outline" className="hidden sm:inline-flex">
@@ -54,10 +51,7 @@ export function MarketsTable() {
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-              Simulated live prices
-              <Badge variant="outline" className="hidden sm:inline-flex">
-                Prototype
-              </Badge>
+              Live prices
             </div>
             <span className="text-[10px] text-muted-foreground/60">
               Updates every ~2.4s
@@ -122,7 +116,7 @@ export function MarketsTable() {
                       {formatPrice(quote.ask, instrument.precision)}
                     </TableCell>
                     <TableCell className="hidden text-right font-mono text-[12px] tabular-nums text-muted-foreground md:table-cell">
-                      {formatPrice(quote.spread, instrument.precision)}
+                      {formatPips(spreadPips(instrument, quote.spread))}
                     </TableCell>
                     <TableCell className="pr-4 text-right">
                       <span
@@ -139,7 +133,7 @@ export function MarketsTable() {
                     </TableCell>
                     <TableCell className="hidden pr-4 text-right sm:table-cell">
                       <Link
-                        href="/signup"
+                        href={`/dashboard?symbol=${instrument.symbol}`}
                         className="inline-flex items-center rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                       >
                         Trade

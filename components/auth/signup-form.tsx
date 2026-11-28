@@ -20,6 +20,7 @@ import { SocialButtons } from "./social-buttons";
 
 type SignupFormProps = {
   nextPath: string;
+  demoPlan?: boolean;
 };
 
 type FieldErrors = {
@@ -31,7 +32,7 @@ type FieldErrors = {
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
-export function SignupForm({ nextPath }: SignupFormProps) {
+export function SignupForm({ nextPath, demoPlan = false }: SignupFormProps) {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -250,8 +251,9 @@ export function SignupForm({ nextPath }: SignupFormProps) {
           Open your capitalT account
         </h2>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
-          Create a demo account in seconds. No deposit, no KYC — this is a
-          prototype.
+          {demoPlan
+            ? "Your demo workspace starts with $100,000 in virtual funds and access to all 12 markets."
+            : "Create a demo account in seconds. No deposit, no KYC — start with $100,000 in virtual funds."}
         </p>
       </div>
 

@@ -2,12 +2,13 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-import { useMockPrices, type Quotes } from "@/lib/hooks/use-mock-prices";
+import { useLivePrices } from "@/lib/hooks/use-live-prices";
+import type { Quotes } from "@/lib/hooks/use-mock-prices";
 
 const MarketContext = createContext<Quotes | null>(null);
 
 export function MarketProvider({ children }: { children: ReactNode }) {
-  const quotes = useMockPrices();
+  const quotes = useLivePrices();
 
   return (
     <MarketContext.Provider value={quotes}>{children}</MarketContext.Provider>

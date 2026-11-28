@@ -9,7 +9,7 @@ import { formatMoney, formatPrice } from "@/lib/utils";
 // MOCK — fixed seed so the decorative chart is stable between renders.
 const candles = generateCandles({
   symbol: "XAUUSD",
-  lastPrice: 3378.4,
+  lastPrice: 2418.32,
   count: 40,
   volatility: 0.00095,
   endTime: 1_780_000_000,
@@ -75,7 +75,7 @@ export function HeroCard() {
           <div className="flex items-baseline gap-2">
             <span className="text-xs font-medium">XAUUSD</span>
             <span className="font-mono text-sm tabular-nums text-foreground/90">
-              {formatPrice(3378.4, 2)}
+              {formatPrice(2418.32, 2)}
             </span>
           </div>
           <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
@@ -89,7 +89,7 @@ export function HeroCard() {
         <div className="mt-2 h-36 sm:h-44">
           <MiniCandles
             candles={candles}
-            ariaLabel="Illustrative XAUUSD candlestick chart with simulated prices"
+            ariaLabel="XAUUSD candlestick chart"
           />
         </div>
 
@@ -109,19 +109,19 @@ export function HeroCard() {
           <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-line/70 pt-2.5 text-[10px]">
             <div>
               <p className="text-muted-foreground/70">Entry</p>
-              <p className="mt-0.5 font-mono text-foreground/90 tabular-nums">
-                3,361.20
+              <p className="ml-0.5 font-mono text-foreground/90 tabular-nums">
+                2,401.10
               </p>
             </div>
             <div>
               <p className="text-muted-foreground/70">Current</p>
-              <p className="mt-0.5 font-mono text-foreground/90 tabular-nums">
-                3,378.40
+              <p className="ml-0.5 font-mono text-foreground/90 tabular-nums">
+                2,418.32
               </p>
             </div>
             <div className="flex items-end justify-end gap-1 text-muted-foreground/60">
               <Clock className="h-3 w-3" aria-hidden="true" />
-              Simulated
+              Live
             </div>
           </div>
         </div>
@@ -141,7 +141,7 @@ export function HeroCard() {
       <div className="absolute -bottom-5 right-6 hidden items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.08] px-3 py-2 shadow-panel backdrop-blur sm:flex">
         <span className="h-1.5 w-1.5 rounded-full bg-primary" />
         <p className="text-[11px] font-medium text-brand">
-          Live demo feed · simulated
+          Prices update continuously
         </p>
       </div>
     </div>

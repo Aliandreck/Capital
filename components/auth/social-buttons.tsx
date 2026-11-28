@@ -1,3 +1,7 @@
+"use client";
+
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 
 function GoogleIcon() {
@@ -31,18 +35,20 @@ function AppleIcon() {
   );
 }
 
-/**
- * Social providers are intentionally disabled in Phase 1.
- */
 export function SocialButtons() {
+  function comingSoon(provider: string) {
+    toast.info("Social login is coming soon.", {
+      description: `${provider} sign-in isn't available yet — use your email for now.`,
+    });
+  }
+
   return (
     <div className="grid grid-cols-2 gap-2.5">
       <Button
         type="button"
         variant="outline"
-        disabled
         className="h-auto flex-col gap-1 py-2.5 text-xs text-foreground/80"
-        aria-label="Continue with Google — coming soon"
+        onClick={() => comingSoon("Google")}
       >
         <span className="flex items-center gap-2 text-sm">
           <GoogleIcon />
@@ -55,9 +61,8 @@ export function SocialButtons() {
       <Button
         type="button"
         variant="outline"
-        disabled
         className="h-auto flex-col gap-1 py-2.5 text-xs text-foreground/80"
-        aria-label="Continue with Apple — coming soon"
+        onClick={() => comingSoon("Apple")}
       >
         <span className="flex items-center gap-2 text-sm">
           <AppleIcon />

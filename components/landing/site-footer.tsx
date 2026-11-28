@@ -4,16 +4,18 @@ import { Wordmark } from "@/components/wordmark";
 import { Badge } from "@/components/ui/badge";
 
 const platformLinks = [
-  { label: "Markets", href: "#markets" },
-  { label: "Accounts", href: "#accounts" },
-  { label: "Platforms", href: "#platforms" },
+  { label: "Markets", href: "/#markets" },
+  { label: "Accounts", href: "/#accounts" },
+  { label: "Platforms", href: "/#platforms" },
   { label: "Dashboard", href: "/dashboard" },
 ];
 
 const companyLinks = [
-  { label: "About", href: "#about" },
-  { label: "Risk disclosure", href: "#risk" },
-  { label: "Contact", href: "mailto:hello@capitalt.example" },
+  { label: "About", href: "/#about" },
+  { label: "Risk disclosure", href: "/#risk" },
+  { label: "Terms", href: "/legal/terms" },
+  { label: "Privacy", href: "/legal/privacy" },
+  { label: "Contact", href: "/legal/contact" },
   { label: "Log in", href: "/login" },
 ];
 

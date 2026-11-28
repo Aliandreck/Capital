@@ -105,12 +105,22 @@ const config: Config = {
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
+        "flash-up": {
+          "0%": { color: "hsl(var(--brand))" },
+          "100%": { color: "inherit" },
+        },
+        "flash-down": {
+          "0%": { color: "hsl(var(--loss))" },
+          "100%": { color: "inherit" },
+        },
       },
       animation: {
         marquee: "marquee 44s linear infinite",
         "fade-up": "fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both",
         "pulse-dot": "pulse-dot 2.4s ease-in-out infinite",
         shimmer: "shimmer 1.6s infinite",
+        "flash-up": "flash-up 320ms ease-out",
+        "flash-down": "flash-down 320ms ease-out",
       },
     },
   },

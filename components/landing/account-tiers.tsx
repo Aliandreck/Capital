@@ -23,7 +23,7 @@ const tiers: Tier[] = [
     spreads: "1.2 pips",
     leverage: "1:30",
     features: [
-      "All 8 simulated markets",
+      "All 12 forex & metals markets",
       "Web dashboard & watchlist",
       "Email support",
       "Daily market recap*",

@@ -1,28 +1,46 @@
-import { ArrowUpRight, Banknote, Plus } from "lucide-react";
+"use client";
 
+import { useState } from "react";
+import { ArrowUpRight, Info, Plus } from "lucide-react";
+
+import { DepositModal } from "@/components/dashboard/deposit-modal";
+import { useMarkets } from "@/components/market-provider";
+import { useTrading } from "@/components/trading-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tooltip } from "@/components/ui/tooltip";
 import { demoAccount } from "@/lib/mock/account";
-import { formatMoney, formatSignedPercent } from "@/lib/utils";
+import { getInstrument } from "@/lib/mock/markets";
+import { marginRequired, positionPnl } from "@/lib/trading/calc";
+import { LEVERAGE } from "@/lib/trading/types";
+import { useFlash } from "@/lib/hooks/use-flash";
+import { cn, formatMoney, formatSignedPercent } from "@/lib/utils";
 
 function Metric({
   label,
   value,
   hint,
+  info,
   valueClassName,
 }: {
   label: string;
   value: string;
   hint: string;
+  info: string;
   valueClassName?: string;
 }) {
   return (
     <div className="flex flex-col justify-center gap-1.5 bg-panel p-4 sm:p-5">
-      <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
-      </p>
+      <Tooltip content={info}>
+        <span
+          tabIndex={0}
+          className="inline-flex w-fit items-center gap-1 rounded text-[10px] uppercase tracking-[0.14em] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {label}
+          <Info className="h-3 w-3 opacity-60" aria-hidden="true" />
+        </span>
+      </Tooltip>
       <p
         className={`font-mono text-xl font-medium tabular-nums text-foreground ${valueClassName ?? ""}`}
       >
@@ -34,80 +52,138 @@ function Metric({
 }
 
 export function AccountSummary() {
-  const account = demoAccount;
-  const marginUsedPct = (account.usedMargin / account.equity) * 100;
+  const quotes = useMarkets();
+  const { balance, positions, closedPositions } = useTrading();
+  const [depositOpen, setDepositOpen] = useState(false);
+  const flash = useFlash(balance);
+
+  const floating = positions.reduce((total, position) => {
+    const quote = quotes[position.symbol];
+    const instrument = getInstrument(position.symbol);
+    if (!quote) {
+      return total;
+    }
+    const price = position.side === "buy" ? quote.bid : quote.ask;
+    return total + positionPnl(position, price, instrument.contractSize);
+  }, 0);
+
+  const usedMargin = positions.reduce((total, position) => {
+    const instrument = getInstrument(position.symbol);
+    return (
+      total +
+      marginRequired(instrument, position.lots, position.openPrice, LEVERAGE)
+    );
+  }, 0);
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const realizedToday = closedPositions
+    .filter((position) => position.closedAt >= startOfDay.getTime())
+    .reduce((total, position) => total + position.realizedPnl, 0);
+
+  const equity = balance + floating;
+  const freeMargin = equity - usedMargin;
+  const marginLevel = usedMargin > 0 ? (equity / usedMargin) * 100 : null;
+  const dayPnl = floating + realizedToday;
+  const previousEquity = equity - dayPnl;
+  const dayPnlPct = previousEquity === 0 ? 0 : (dayPnl / previousEquity) * 100;
+  const positive = dayPnl >= 0;
 
   return (
-    <Card className="overflow-hidden">
-      <div className="lg:grid lg:grid-cols-[1.45fr_repeat(4,1fr)] lg:divide-x lg:divide-line/70">
-        <div className="relative bg-[radial-gradient(ellipse_at_top_left,rgba(255,207,1,0.09),transparent_65%)] p-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              Total balance
-            </p>
-            <Badge variant="outline" className="font-mono text-[9px]">
-              {account.currency} · 1:{account.leverage}
-            </Badge>
-          </div>
+    <>
+      <Card className="overflow-hidden">
+        <div className="lg:grid lg:grid-cols-[1.45fr_repeat(4,1fr)] lg:divide-x lg:divide-line/70">
+          <div className="relative bg-[radial-gradient(ellipse_at_top_left,rgba(255,207,1,0.09),transparent_65%)] p-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                Total balance
+              </p>
+              <Badge variant="outline" className="font-mono text-[9px]">
+                {demoAccount.currency} · 1:{LEVERAGE}
+              </Badge>
+            </div>
 
-          <p className="mt-3 font-mono text-[30px] font-medium leading-none tracking-tight tabular-nums sm:text-[32px]">
-            {formatMoney(account.balance)}
-          </p>
-          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="inline-flex items-center gap-0.5 font-medium text-brand">
-              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-              {formatMoney(account.dayPnl)} (
-              {formatSignedPercent(account.dayPnlPct)})
-            </span>
-            <span className="text-muted-foreground">today</span>
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Tooltip content="Deposits are disabled in the demo">
-              <span tabIndex={0} className="inline-flex rounded-lg">
-                <Button size="sm" disabled aria-describedby="deposit-note">
-                  <Plus aria-hidden="true" />
-                  Deposit
-                </Button>
-              </span>
-            </Tooltip>
-            <Button size="sm" variant="outline" disabled>
-              <Banknote aria-hidden="true" />
-              Withdraw
-            </Button>
-            <span
-              id="deposit-note"
-              className="text-[10px] text-muted-foreground/60"
+            <button
+              type="button"
+              onClick={() => setDepositOpen(true)}
+              className={cn(
+                "mt-3 block rounded-md font-mono text-[30px] font-medium leading-none tracking-tight tabular-nums transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[32px]",
+                flash === "flash-up" && "animate-flash-up",
+                flash === "flash-down" && "animate-flash-down",
+              )}
+              aria-label="Manage funds"
             >
-              Demo funds
-            </span>
+              {formatMoney(balance)}
+            </button>
+            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 font-medium",
+                  positive ? "text-brand" : "text-loss",
+                )}
+              >
+                <ArrowUpRight
+                  className={cn("h-3 w-3", !positive && "rotate-90")}
+                  aria-hidden="true"
+                />
+                {formatMoney(dayPnl)} ({formatSignedPercent(dayPnlPct)})
+              </span>
+              <span className="text-muted-foreground">today</span>
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={() => setDepositOpen(true)}>
+                <Plus aria-hidden="true" />
+                Deposit
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setDepositOpen(true)}
+              >
+                Withdraw
+              </Button>
+              <span className="text-[10px] text-muted-foreground/60">
+                {positions.length} open · {demoAccount.accountNumber}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-px border-t border-line/70 bg-line/70 sm:grid-cols-4 lg:contents">
+            <Metric
+              label="Equity"
+              value={formatMoney(equity)}
+              hint={`${positive ? "+" : ""}${formatSignedPercent(dayPnlPct)} today`}
+              info="Balance plus the floating profit or loss of your open positions."
+              valueClassName="text-brand"
+            />
+            <Metric
+              label="Free margin"
+              value={formatMoney(freeMargin)}
+              hint="Available to trade"
+              info="Equity minus the margin reserved for open positions."
+            />
+            <Metric
+              label="Margin used"
+              value={formatMoney(usedMargin)}
+              hint={
+                equity > 0
+                  ? `${((usedMargin / equity) * 100).toFixed(1)}% of equity`
+                  : "0% of equity"
+              }
+              info="Margin locked by open positions at 1:100 leverage."
+            />
+            <Metric
+              label="Margin level"
+              value={marginLevel === null ? "—" : `${marginLevel.toFixed(2)}%`}
+              hint={marginLevel === null ? "No open margin" : "Account health"}
+              info="Equity divided by used margin. Below 100% is at risk of a margin call."
+            />
           </div>
         </div>
+      </Card>
 
-        <div className="grid grid-cols-2 gap-px border-t border-line/70 bg-line/70 sm:grid-cols-4 lg:contents">
-          <Metric
-            label="Equity"
-            value={formatMoney(account.equity)}
-            hint={`+${formatSignedPercent(account.dayPnlPct)} today`}
-            valueClassName="text-brand"
-          />
-          <Metric
-            label="Free margin"
-            value={formatMoney(account.freeMargin)}
-            hint="Available to trade"
-          />
-          <Metric
-            label="Margin used"
-            value={formatMoney(account.usedMargin)}
-            hint={`${marginUsedPct.toFixed(1)}% of equity`}
-          />
-          <Metric
-            label="Margin level"
-            value={`${account.marginLevel.toFixed(2)}%`}
-            hint="Healthy"
-          />
-        </div>
-      </div>
-    </Card>
+      <DepositModal open={depositOpen} onOpenChange={setDepositOpen} />
+    </>
   );
 }

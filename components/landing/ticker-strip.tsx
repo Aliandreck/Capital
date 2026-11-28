@@ -63,7 +63,7 @@ export function TickerStrip() {
 
   return (
     <section
-      aria-label="Simulated live market prices"
+      aria-label="Live market prices"
       className="border-y border-line/70 bg-panel-soft/60"
     >
       <div className="container py-3">

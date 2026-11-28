@@ -1,7 +1,8 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Bell,
   ChevronDown,
@@ -25,23 +26,54 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { mockNotifications } from "@/lib/mock/account";
+import { useTrading } from "@/components/trading-provider";
 import { MobileSidebar } from "./sidebar";
+import { NotificationsPanel, notifications } from "./notifications-panel";
 
 function comingSoon() {
   toast.info("Coming soon", {
-    description: "This section isn't included in the Phase 1 prototype.",
+    description: "This section isn't included in the current build.",
   });
 }
 
 export function Topbar({ email }: { email: string }) {
   const initial = email.charAt(0).toUpperCase() || "D";
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { readNotifications } = useTrading();
+  const query = searchParams.get("q") ?? "";
+  const [search, setSearch] = useState(query);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  useEffect(() => {
+    setSearch(query);
+  }, [query]);
+
+  const unread = notifications.filter(
+    (item) => !readNotifications.includes(item.id),
+  ).length;
+
+  function commitSearch(value: string) {
+    const onMarkets = pathname === "/dashboard/markets";
+    const params = new URLSearchParams();
+    const symbol = searchParams.get("symbol");
+    if (pathname === "/dashboard" && symbol) {
+      params.set("symbol", symbol);
+    }
+    if (value.trim()) {
+      params.set("q", value.trim());
+    }
+    const base = onMarkets ? "/dashboard/markets" : "/dashboard";
+    const suffix = params.toString();
+    router.replace(suffix ? `${base}?${suffix}` : base, {
+      scroll: false,
+    });
+  }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    toast.info("Market search is coming soon", {
-      description: "Use the watchlist to switch instruments for now.",
-    });
+    commitSearch(search);
   }
 
   return (
@@ -69,6 +101,11 @@ export function Topbar({ email }: { email: string }) {
           type="search"
           placeholder="Search markets…"
           aria-label="Search markets"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            commitSearch(event.target.value);
+          }}
           className="h-9 rounded-lg bg-panel pl-9 pr-14 text-[13px]"
         />
         <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line bg-panel-soft px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/70">
@@ -87,56 +124,25 @@ export function Topbar({ email }: { email: string }) {
 
         <ThemeToggle />
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative"
-              aria-label="Notifications"
-            >
-              <Bell />
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-background" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[19rem]">
-            <DropdownMenuLabel className="flex items-center justify-between">
-              <span>Notifications</span>
-              <span className="text-[10px] font-normal text-muted-foreground/60">
-                Sample
-              </span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <div className="space-y-1">
-              {mockNotifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className="rounded-lg px-2.5 py-2.5 transition-colors hover:bg-accent/60"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-line bg-panel-soft">
-                      <ShieldCheck
-                        className="h-3 w-3 text-brand"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <div>
-                      <p className="text-[13px] font-medium">
-                        {notification.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                        {notification.body}
-                      </p>
-                      <p className="mt-1 text-[10px] text-muted-foreground/60">
-                        {notification.time}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative"
+          aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
+          onClick={() => setNotificationsOpen(true)}
+        >
+          <Bell />
+          {unread > 0 ? (
+            <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold leading-none text-primary-foreground ring-2 ring-background">
+              {unread}
+            </span>
+          ) : null}
+        </Button>
+
+        <NotificationsPanel
+          open={notificationsOpen}
+          onOpenChange={setNotificationsOpen}
+        />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -160,13 +166,15 @@ export function Topbar({ email }: { email: string }) {
                 {email}
               </p>
               <p className="text-[10px] font-normal text-muted-foreground">
-                Demo account · Standard
+                Standard · 1:100
               </p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={comingSoon}>
-              <Settings aria-hidden="true" />
-              Account settings
+            <DropdownMenuItem asChild>
+              <Link href="/dashboard/settings">
+                <Settings aria-hidden="true" />
+                Account settings
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={comingSoon}>
               <ShieldCheck aria-hidden="true" />

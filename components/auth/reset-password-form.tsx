@@ -170,7 +170,7 @@ export function ResetPasswordForm() {
           Choose a new password
         </h2>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
-          Link verified. Set a new password for your capitalT account.
+          Link verified. Set a new password for your Xelon Market account.
         </p>
       </div>
 

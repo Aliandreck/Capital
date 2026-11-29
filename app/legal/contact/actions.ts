@@ -51,8 +51,8 @@ export async function submitContact(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: process.env.CONTACT_FROM_EMAIL ?? "capitalT <onboarding@resend.dev>",
-          to: process.env.CONTACT_TO_EMAIL ?? "hello@capitalt.example",
+          from: process.env.CONTACT_FROM_EMAIL ?? "Xelon Market <onboarding@resend.dev>",
+          to: process.env.CONTACT_TO_EMAIL ?? "hello@xelonmarket.example",
           reply_to: email,
           subject: `Contact form — ${name}`,
           text: `${name} <${email}>\n\n${message}`,

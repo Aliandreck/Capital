@@ -82,7 +82,7 @@ export function Topbar({ email }: { email: string }) {
 
       <Link
         href="/"
-        aria-label="capitalT home"
+        aria-label="Xelon Market home"
         className="rounded-md lg:hidden"
       >
         <Wordmark size="sm" showMark={false} />

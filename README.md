@@ -1,4 +1,4 @@
-# capitalT
+# Xelon Market
 
 **Trade the world's markets.**
 
@@ -160,7 +160,7 @@ app/
   login|signup|forgot-password|reset-password/
   layout.tsx                    # Geist fonts, Toaster, metadata
   page.tsx                      # landing page
-  icon.svg                      # capitalT favicon
+  icon.png                      # Xelon Market favicon (XM monogram)
 components/
   auth/                         # auth shell + forms + social buttons
   dashboard/                    # sidebar, topbar, summary, watchlist, chart, trade ticket, views, modals
@@ -172,13 +172,14 @@ components/
   trading-provider.tsx          # balance, positions, history, favorites, notifications
   theme-provider.tsx            # next-themes provider
   theme-toggle.tsx              # dark/light toggle button
-  wordmark.tsx                  # reusable capitalT wordmark
+  wordmark.tsx                  # reusable Xelon Market wordmark
 lib/
   auth/                         # error mapping + redirect sanitizing
   hooks/                        # mock/live prices, candles, news, calendar, storage, flash
   mock/                         # markets, account, OHLC
   trading/                      # types + pip/margin/P&L math
   supabase/                     # browser/server clients, env, middleware
+public/brand/                   # XM mark + Xelon Market hero banner
 supabase/schema.sql
 proxy.ts
 ```

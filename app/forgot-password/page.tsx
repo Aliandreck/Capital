@@ -5,7 +5,7 @@ import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 
 export const metadata: Metadata = {
   title: "Reset password",
-  description: "Request a password reset link for your capitalT account.",
+  description: "Request a password reset link for your Xelon Market account.",
 };
 
 export default function ForgotPasswordPage() {

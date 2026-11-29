@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -7,7 +8,6 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { HeroCard } from "./hero-card";
 
 const proofPoints = [
   { icon: ChartCandlestick, label: "12 forex & metals markets" },
@@ -96,7 +96,27 @@ export function Hero() {
             </ul>
           </div>
 
-          <HeroCard />
+          <div className="relative mx-auto w-full max-w-[600px] lg:scale-[1.03]">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-8 rounded-[2.5rem] bg-primary/[0.07] blur-3xl"
+            />
+            <div className="relative overflow-hidden rounded-2xl border border-line/80 bg-panel shadow-float">
+              <Image
+                src="/brand/xelon-market-hero.jpg"
+                alt="Xelon Market — trade, invest, grow"
+                width={1600}
+                height={900}
+                priority
+                sizes="(min-width: 1024px) 600px, 100vw"
+                className="h-auto w-full"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-primary/20"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </section>

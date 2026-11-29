@@ -83,7 +83,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       }
 
       toast.success("Signed in", {
-        description: "Welcome back to capitalT.",
+        description: "Welcome back to Xelon Market.",
       });
       router.replace(nextPath);
       router.refresh();
@@ -102,7 +102,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       <div>
         <p className="eyebrow mb-2.5">Welcome back</p>
         <h2 className="text-3xl font-semibold leading-tight">
-          Log in to capitalT
+          Log in to Xelon Market
         </h2>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
           Access your demo dashboard and simulated markets.
@@ -226,7 +226,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        New to capitalT?{" "}
+        New to Xelon Market?{" "}
         <Link
           href={signupHref}
           className="font-medium text-brand transition-colors hover:text-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 export const notifications = [
   {
     id: "welcome",
-    title: "Welcome to capitalT",
+    title: "Welcome to Xelon Market",
     body: "Your workspace is ready. Set up your profile and explore the markets.",
     time: "Just now",
     icon: ShieldCheck,

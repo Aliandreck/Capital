@@ -29,7 +29,7 @@ export function Navbar() {
       <div className="container flex h-16 items-center justify-between gap-6 lg:h-20">
         <Link
           href="/"
-          aria-label="capitalT home"
+          aria-label="Xelon Market home"
           className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Wordmark size="lg" />

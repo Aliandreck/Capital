@@ -29,7 +29,7 @@ export default async function DashboardLayout({
     redirect("/login?next=/dashboard");
   }
 
-  const email = user.email ?? "demo@capitalt.example";
+  const email = user.email ?? "demo@xelonmarket.example";
 
   return (
     <MarketProvider>

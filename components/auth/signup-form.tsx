@@ -248,7 +248,7 @@ export function SignupForm({ nextPath, demoPlan = false }: SignupFormProps) {
       <div>
         <p className="eyebrow mb-2.5">Get started</p>
         <h2 className="text-3xl font-semibold leading-tight">
-          Open your capitalT account
+          Open your Xelon Market account
         </h2>
         <p className="mt-2 text-pretty text-sm leading-relaxed text-muted-foreground">
           {demoPlan
@@ -410,7 +410,7 @@ export function SignupForm({ nextPath, demoPlan = false }: SignupFormProps) {
               htmlFor="terms"
               className="text-[13px] font-normal leading-relaxed text-muted-foreground"
             >
-              I agree to the capitalT terms of use and privacy policy, and
+              I agree to the Xelon Market terms of use and privacy policy, and
               understand this is a simulation with no real funds.
             </Label>
           </div>

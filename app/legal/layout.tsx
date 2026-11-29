@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/landing/site-footer";
 
 export const metadata: Metadata = {
   title: "Legal",
-  description: "capitalT terms, privacy policy, and contact details.",
+  description: "Xelon Market terms, privacy policy, and contact details.",
 };
 
 export default function LegalLayout({

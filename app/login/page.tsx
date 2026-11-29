@@ -7,7 +7,7 @@ import { sanitizeNextPath } from "@/lib/auth/paths";
 
 export const metadata: Metadata = {
   title: "Log in",
-  description: "Log in to your capitalT demo account.",
+  description: "Log in to your Xelon Market demo account.",
 };
 
 type LoginPageProps = {

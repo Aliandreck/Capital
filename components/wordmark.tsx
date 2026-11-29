@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 import { cn } from "@/lib/utils";
 
 type WordmarkProps = {
@@ -9,19 +11,16 @@ type WordmarkProps = {
 const sizeStyles = {
   sm: {
     mark: "h-6 w-6 rounded-[7px]",
-    markText: "text-[12px]",
     text: "text-[15px]",
     gap: "gap-2",
   },
   md: {
     mark: "h-8 w-8 rounded-[10px]",
-    markText: "text-base",
     text: "text-[19px]",
     gap: "gap-2.5",
   },
   lg: {
     mark: "h-10 w-10 rounded-xl",
-    markText: "text-xl",
     text: "text-2xl",
     gap: "gap-3",
   },
@@ -40,19 +39,17 @@ export function Wordmark({
         <span
           aria-hidden="true"
           className={cn(
-            "relative grid shrink-0 place-items-center overflow-hidden border border-primary/40 bg-[linear-gradient(145deg,rgba(255,207,1,0.22),rgba(255,207,1,0.05))] shadow-[0_0_22px_-8px_rgba(255,207,1,0.55)]",
+            "relative shrink-0 overflow-hidden border border-primary/30 shadow-[0_0_22px_-8px_rgba(255,207,1,0.55)]",
             styles.mark,
           )}
         >
-          <span
-            className={cn(
-              "font-mono font-semibold leading-none tracking-tight text-brand",
-              styles.markText,
-            )}
-          >
-            T
-          </span>
-          <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-primary/40" />
+          <Image
+            src="/brand/xm-mark.png"
+            alt=""
+            width={128}
+            height={128}
+            className="h-full w-full object-cover"
+          />
         </span>
       ) : null}
       <span
@@ -61,8 +58,7 @@ export function Wordmark({
           styles.text,
         )}
       >
-        capital
-        <span className="text-brand">T</span>
+        Xelon<span className="text-brand"> Market</span>
       </span>
     </span>
   );

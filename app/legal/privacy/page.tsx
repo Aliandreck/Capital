@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How the capitalT demo handles your data.",
+  description: "How the Xelon Market demo handles your data.",
 };
 
 export default function PrivacyPage() {

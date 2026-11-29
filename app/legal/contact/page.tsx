@@ -5,7 +5,7 @@ import { ContactForm } from "@/components/legal/contact-form";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Contact the capitalT team.",
+  description: "Contact the Xelon Market team.",
 };
 
 export default function ContactPage() {
@@ -32,7 +32,7 @@ export default function ContactPage() {
             <Mail className="size-5 text-brand" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium text-foreground">Email</p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              hello@capitalt.example
+              hello@xelonmarket.example
             </p>
           </div>
           <div className="rounded-xl border border-line bg-panel-soft p-5">

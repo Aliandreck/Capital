@@ -5,7 +5,7 @@ import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata: Metadata = {
   title: "Choose a new password",
-  description: "Set a new password for your capitalT account.",
+  description: "Set a new password for your Xelon Market account.",
 };
 
 export default function ResetPasswordPage() {

@@ -1,4 +1,4 @@
--- capitalT — Supabase schema (Phase 1)
+-- Xelon Market — Supabase schema (Phase 1)
 --
 -- Run this in the Supabase SQL editor after creating your project.
 -- It creates a profiles table, an auto-provisioning trigger, and RLS

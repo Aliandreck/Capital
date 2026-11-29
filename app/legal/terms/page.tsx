@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "Terms of use for the capitalT demo trading prototype.",
+  description: "Terms of use for the Xelon Market demo trading prototype.",
 };
 
 export default function TermsPage() {
@@ -25,7 +25,7 @@ export default function TermsPage() {
             1. A demo product
           </h2>
           <p>
-            capitalT is a frontend prototype. Balances, positions, prices,
+            Xelon Market is a frontend prototype. Balances, positions, prices,
             deposits, and withdrawals are simulated and stored in your
             browser. No real money moves, no orders are routed to any market,
             and no brokerage services are provided.

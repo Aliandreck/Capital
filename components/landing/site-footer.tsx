@@ -32,7 +32,7 @@ export function SiteFooter() {
           <div>
             <Link
               href="/"
-              aria-label="capitalT home"
+              aria-label="Xelon Market home"
               className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Wordmark />
@@ -109,7 +109,7 @@ export function SiteFooter() {
             Only trade with money you can afford to lose.
           </p>
           <p className="mt-2.5 max-w-4xl text-[11px] leading-relaxed text-muted-foreground">
-            capitalT is a non-functional frontend prototype. No real accounts,
+            Xelon Market is a non-functional frontend prototype. No real accounts,
             deposits, withdrawals, or orders are processed. All prices,
             balances, statistics, spreads, and tiers shown on this site are
             simulated and illustrative only.
@@ -117,7 +117,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-8 flex flex-col justify-between gap-3 border-t border-line/60 pt-6 text-[11px] text-muted-foreground/60 sm:flex-row sm:items-center">
-          <p>© {year} capitalT. All rights reserved.</p>
+          <p>© {year} Xelon Market. All rights reserved.</p>
           <p>Prototype — simulated data. No real trading.</p>
         </div>
       </div>

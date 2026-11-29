@@ -130,7 +130,7 @@ function SidebarBody({
       <div className="flex h-16 shrink-0 items-center border-b border-line/70 px-5">
         <Link
           href="/"
-          aria-label="capitalT home"
+          aria-label="Xelon Market home"
           className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onNavigate}
         >
@@ -205,7 +205,7 @@ export function MobileSidebar({ email }: { email: string }) {
       <SheetContent side="left" className="w-[17rem] p-0">
         <SheetHeader className="sr-only">
           <SheetTitle>Dashboard navigation</SheetTitle>
-          <SheetDescription>Navigate the capitalT workspace.</SheetDescription>
+          <SheetDescription>Navigate the Xelon Market workspace.</SheetDescription>
         </SheetHeader>
         <SidebarBody email={email} onNavigate={() => setOpen(false)} />
       </SheetContent>

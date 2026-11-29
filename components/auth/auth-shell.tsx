@@ -31,7 +31,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/"
             className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="capitalT home"
+            aria-label="Xelon Market home"
           >
             <Wordmark size="md" />
           </Link>
@@ -97,7 +97,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/"
             className="rounded-md lg:invisible lg:pointer-events-none"
-            aria-label="capitalT home"
+            aria-label="Xelon Market home"
             tabIndex={-1}
           >
             <Wordmark size="sm" />

@@ -9,12 +9,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "capitalT — Trade the world's markets",
-    template: "%s · capitalT",
+    default: "Xelon Market — Trade the world's markets",
+    template: "%s · Xelon Market",
   },
   description:
-    "capitalT is a prototype forex and CFD trading frontend. Simulated market data only — no real accounts, funds, or orders.",
-  applicationName: "capitalT",
+    "Xelon Market is a prototype forex and CFD trading frontend. Simulated market data only — no real accounts, funds, or orders.",
+  applicationName: "Xelon Market",
 };
 
 export const viewport: Viewport = {

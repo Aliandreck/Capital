@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { useDataMode } from "@/lib/hooks/use-data-mode";
 import { getServices } from "@/lib/services";
 import type {
   Candle,
@@ -21,18 +22,20 @@ export type MarketCandlesState = CandleResult & {
 };
 
 export function useMarketData(): MarketDataState {
-  const services = getServices();
+  const mode = useDataMode();
+  const services = getServices(mode);
   const quotes = useSyncExternalStore(
     services.marketData.subscribeQuotes,
     services.marketData.getQuotes,
     services.marketData.getServerQuotes,
   );
 
-  return { quotes, mode: services.marketData.mode };
+  return { quotes, mode };
 }
 
 export function useMarketCandles(request: CandleRequest): MarketCandlesState {
-  const services = getServices();
+  const mode = useDataMode();
+  const services = getServices(mode);
   const { symbol, lastPrice, count, intervalSec, volatility, granularity } =
     request;
 

@@ -44,7 +44,7 @@ function TickerChip({ item, hidden }: { item: TickerItem; hidden: boolean }) {
 }
 
 export function TickerStrip() {
-  const { quotes } = useMarketData();
+  const { quotes, mode } = useMarketData();
 
   const items: TickerItem[] = tickerSymbols.flatMap((symbol) => {
     const quote = quotes[symbol];
@@ -70,7 +70,7 @@ export function TickerStrip() {
         <div className="flex items-center gap-4">
           <div className="hidden shrink-0 items-center gap-2 text-[10px] uppercase tracking-[0.14em] text-muted-foreground lg:flex">
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-            Demo feed
+            {mode === "live" ? "Live feed" : "Demo feed"}
           </div>
 
           <div className="ticker-mask group relative min-w-0 flex-1 overflow-hidden">

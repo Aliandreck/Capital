@@ -13,7 +13,8 @@ import type {
   Quotes,
 } from "@/lib/services/types";
 
-const DERIV_WS_URL = "wss://ws.derivws.com/websockets/v3?app_id=1089";
+// Legacy host (ws.derivws.com) is retired: it now answers 520 at the edge.
+const DERIV_WS_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
 const MAX_FAILURES = 3;
 const MAX_BACKOFF_MS = 30_000;
 

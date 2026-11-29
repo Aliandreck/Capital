@@ -141,3 +141,8 @@ create policy "Users can insert own trade history"
   for insert
   to authenticated
   with check (auth.uid() = user_id);
+-- Backfill profiles for accounts created before the trigger existed.
+-- The balance column default (10000) applies to these rows.
+insert into public.profiles (id)
+select id from auth.users
+on conflict (id) do nothing;

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeftRight,
   Bell,
   ChevronDown,
   LogOut,
@@ -15,7 +16,6 @@ import { toast } from "sonner";
 
 import { Wordmark } from "@/components/wordmark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useAccount } from "@/lib/hooks/use-account";
+import { setMode } from "@/lib/services/mode";
+import { ModeToggle } from "./mode-toggle";
 import { MobileSidebar } from "./sidebar";
 import { NotificationsPanel, notifications } from "./notifications-panel";
 
@@ -41,7 +43,7 @@ export function Topbar({ email }: { email: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { readNotifications } = useAccount();
+  const { readNotifications, mode } = useAccount();
   const query = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(query);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -114,13 +116,7 @@ export function Topbar({ email }: { email: string }) {
       </form>
 
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
-        <Badge
-          variant="outline"
-          className="mr-1 hidden items-center gap-1.5 md:inline-flex"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-          Demo data
-        </Badge>
+        <ModeToggle className="mr-1 hidden md:flex" />
 
         <ThemeToggle />
 
@@ -170,6 +166,12 @@ export function Topbar({ email }: { email: string }) {
               </p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => setMode(mode === "live" ? "demo" : "live")}
+            >
+              <ArrowLeftRight aria-hidden="true" />
+              {mode === "live" ? "Switch to demo" : "Switch to live"}
+            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/dashboard/settings">
                 <Settings aria-hidden="true" />

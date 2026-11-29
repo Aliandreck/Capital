@@ -102,6 +102,8 @@ All market, execution, and account access goes through typed adapters in `lib/se
 
 Set `NEXT_PUBLIC_DATA_MODE=live` in `.env.local` and restart the dev server. Run the `positions` and `trade_history` statements in `supabase/schema.sql` first. Set it back to `demo` (or remove the variable) to return to the self-contained simulator.
 
+The dashboard header also has a runtime **Demo / Live** switch (and a matching item in the account menu). It changes adapters without a rebuild, stores the choice in `localStorage` under `capitalt.data-mode`, and overrides the env default for that browser until you switch back.
+
 ### Swapping mocks for live forex APIs
 
 Quotes and account state follow `NEXT_PUBLIC_DATA_MODE` (see above). News and calendar feeds still use `NEXT_PUBLIC_USE_LIVE_DATA=true`; each feed falls back to its simulated counterpart on error, so the UI never goes blank.

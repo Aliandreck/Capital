@@ -114,7 +114,7 @@ function SidebarBody({
   email: string;
   onNavigate?: () => void;
 }) {
-  const { positions, balance } = useAccount();
+  const { positions, balance, mode } = useAccount();
   const usedMargin = positions.reduce((total, position) => {
     const instrument = getInstrument(position.symbol);
     return (
@@ -168,7 +168,7 @@ function SidebarBody({
       <div className="shrink-0 border-t border-line/70 p-3">
         <div className="flex items-center gap-2 rounded-lg border border-primary/15 bg-primary/[0.06] px-3 py-2.5">
           <Badge variant="success" className="px-1.5 text-[9px]">
-            Demo
+            {mode === "live" ? "Live" : "Demo"}
           </Badge>
           <p className="text-[10px] leading-tight text-muted-foreground">
             No real funds or orders

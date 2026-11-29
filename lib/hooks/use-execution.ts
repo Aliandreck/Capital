@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { useDataMode } from "@/lib/hooks/use-data-mode";
 import { getServices } from "@/lib/services";
 import type {
   ClosePositionResult,
@@ -17,7 +18,8 @@ export type ExecutionState = {
 };
 
 export function useExecution(): ExecutionState {
-  const services = getServices();
+  const mode = useDataMode();
+  const services = getServices(mode);
 
   return useMemo(
     () => ({

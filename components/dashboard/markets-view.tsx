@@ -43,7 +43,7 @@ const impactTone: Record<string, string> = {
 };
 
 export function MarketsView() {
-  const { quotes } = useMarketData();
+  const { quotes, mode } = useMarketData();
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
@@ -95,7 +95,7 @@ export function MarketsView() {
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="gap-1.5">
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-            Demo feed
+            {mode === "live" ? "Live feed" : "Demo feed"}
           </Badge>
         </div>
       </div>

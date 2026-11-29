@@ -17,7 +17,7 @@ import { Watchlist } from "./watchlist";
 const FALLBACK_SYMBOL = "XAUUSD";
 
 export function DashboardView() {
-  const { quotes } = useMarketData();
+  const { quotes, mode } = useMarketData();
   const { ready } = useAccount();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -63,13 +63,15 @@ export function DashboardView() {
             Your trading overview
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Demo account · prices update continuously.
+            {mode === "live"
+              ? "Live prices · trading and payments disabled."
+              : "Demo account · prices update continuously."}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 text-[11px] text-muted-foreground">
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
-            Demo feed
+            {mode === "live" ? "Live feed" : "Demo feed"}
           </span>
           <Badge variant="outline" className="text-[9px]">
             USD
@@ -101,9 +103,9 @@ export function DashboardView() {
       </div>
 
       <p className="px-1 text-[10px] leading-relaxed text-muted-foreground/60">
-        Demo environment — balances, prices, and trades are simulated and not
-        real market data. Nothing here is investment advice. Trading involves
-        significant risk.
+        {mode === "live"
+          ? "Live environment — prices stream from Deriv and account data comes from Supabase. Orders and payments are disabled. Nothing here is investment advice. Trading involves significant risk."
+          : "Demo environment — balances, prices, and trades are simulated and not real market data. Nothing here is investment advice. Trading involves significant risk."}
       </p>
     </div>
   );

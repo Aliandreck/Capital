@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { useDataMode } from "@/lib/hooks/use-data-mode";
 import { getServices } from "@/lib/services";
 import type {
   AccountSnapshot,
@@ -20,7 +21,8 @@ export type AccountState = AccountSnapshot & {
 };
 
 export function useAccount(): AccountState {
-  const services = getServices();
+  const mode = useDataMode();
+  const services = getServices(mode);
   const snapshot = useSyncExternalStore(
     services.account.subscribe,
     services.account.getSnapshot,
@@ -29,7 +31,7 @@ export function useAccount(): AccountState {
 
   return {
     ...snapshot,
-    mode: services.account.mode,
+    mode,
     deposit: services.account.deposit,
     withdraw: services.account.withdraw,
     toggleFavorite: services.account.toggleFavorite,

@@ -4,6 +4,7 @@ import { createDemoMarketDataService } from "@/lib/services/demo/market-data";
 import { createLiveAccountService } from "@/lib/services/live/account";
 import { createLiveExecutionService } from "@/lib/services/live/execution";
 import { createLiveMarketDataService } from "@/lib/services/live/market-data";
+import { getMode } from "@/lib/services/mode";
 import type { DataMode, Services } from "@/lib/services/types";
 
 let demo: Services | null = null;
@@ -34,15 +35,11 @@ export function createLiveServices(): Services {
   return live;
 }
 
-export function getDataMode(): DataMode {
-  return process.env.NEXT_PUBLIC_DATA_MODE === "live" ? "live" : "demo";
-}
-
 /**
  * Adapter factory. Components must not call this directly — they read data
- * through the hooks in `lib/hooks` so the active mode can change without
- * touching UI code.
+ * through the hooks in `lib/hooks`, passing the mode from `useDataMode` so the
+ * runtime switch and SSR hydration agree on one adapter set.
  */
-export function getServices(): Services {
-  return getDataMode() === "live" ? createLiveServices() : createDemoServices();
+export function getServices(mode: DataMode = getMode()): Services {
+  return mode === "live" ? createLiveServices() : createDemoServices();
 }

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useTrading } from "@/components/trading-provider";
+import { useAccount } from "@/lib/hooks/use-account";
 import { cn, formatMoney } from "@/lib/utils";
 
 type DepositTab = "deposit" | "withdraw";
@@ -44,7 +44,7 @@ export function DepositModal({
   onOpenChange,
   defaultTab = "deposit",
 }: DepositModalProps) {
-  const { balance, deposit, withdraw } = useTrading();
+  const { balance, deposit, withdraw, mode } = useAccount();
   const [tab, setTab] = useState<DepositTab>(defaultTab);
   const [amount, setAmount] = useState("500");
   const [method, setMethod] = useState("card");
@@ -77,7 +77,7 @@ export function DepositModal({
       setError("Enter an amount between 1 and 1,000,000.");
       return;
     }
-    if (tab === "withdraw" && amountValue > balance) {
+    if (tab === "withdraw" && mode !== "live" && amountValue > balance) {
       setError(`You can withdraw up to ${formatMoney(balance)}.`);
       return;
     }
@@ -89,25 +89,40 @@ export function DepositModal({
     process();
   }
 
-  function process() {
+  async function process() {
     setStage("processing");
-    window.setTimeout(() => {
-      if (tab === "deposit") {
-        deposit(amountValue, methodLabel);
-        toast.success(`Deposit received`, {
-          description: `${formatMoney(amountValue)} via ${methodLabel}. New balance ${formatMoney(balance + amountValue)}.`,
-        });
-      } else {
-        const ok = withdraw(amountValue, methodLabel);
-        if (ok) {
-          toast.success("Withdrawal requested", {
-            description: `${formatMoney(amountValue)} via ${methodLabel}. New balance ${formatMoney(balance - amountValue)}.`,
-          });
-        }
-      }
+
+    const result =
+      tab === "deposit"
+        ? await deposit(amountValue, methodLabel)
+        : await withdraw(amountValue, methodLabel);
+
+    if (!result.ok) {
       setStage("form");
-      onOpenChange(false);
-    }, 2000);
+      if (result.reason === "PAYMENTS_NOT_ENABLED") {
+        toast.error("Payments are not yet enabled.");
+      } else {
+        toast.error(tab === "deposit" ? "Deposit failed" : "Withdrawal failed", {
+          description:
+            result.reason === "INSUFFICIENT_FUNDS"
+              ? "The amount exceeds your available balance."
+              : "Check the amount and try again.",
+        });
+      }
+      return;
+    }
+
+    if (tab === "deposit") {
+      toast.success(`Deposit received`, {
+        description: `${formatMoney(amountValue)} via ${methodLabel}. New balance ${formatMoney(balance + amountValue)}.`,
+      });
+    } else {
+      toast.success("Withdrawal requested", {
+        description: `${formatMoney(amountValue)} via ${methodLabel}. New balance ${formatMoney(balance - amountValue)}.`,
+      });
+    }
+    setStage("form");
+    onOpenChange(false);
   }
 
   const busy = stage === "processing";

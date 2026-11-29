@@ -12,8 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useCandles } from "@/lib/hooks/use-candles";
-import type { Quote } from "@/lib/hooks/use-mock-prices";
+import { useMarketCandles } from "@/lib/hooks/use-market-data";
+import type { Quote } from "@/lib/services/types";
 import { getInstrument } from "@/lib/mock/markets";
 import { formatPips, spreadPips } from "@/lib/trading/calc";
 import { cn, formatPrice, formatSignedPercent } from "@/lib/utils";
@@ -49,7 +49,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
   const timeframe =
     timeframes.find((item) => item.label === timeframeLabel) ?? timeframes[2];
 
-  const candles = useCandles({
+  const candles = useMarketCandles({
     symbol,
     lastPrice: instrument.bid,
     count: 110,

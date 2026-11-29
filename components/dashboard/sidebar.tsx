@@ -24,7 +24,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { useTrading } from "@/components/trading-provider";
+import { useAccount } from "@/lib/hooks/use-account";
 import { demoAccount } from "@/lib/mock/account";
 import { getInstrument } from "@/lib/mock/markets";
 import { marginRequired } from "@/lib/trading/calc";
@@ -114,7 +114,7 @@ function SidebarBody({
   email: string;
   onNavigate?: () => void;
 }) {
-  const { positions, balance } = useTrading();
+  const { positions, balance } = useAccount();
   const usedMargin = positions.reduce((total, position) => {
     const instrument = getInstrument(position.symbol);
     return (

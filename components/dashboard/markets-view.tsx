@@ -14,7 +14,6 @@ import {
 
 import { EmptyState } from "@/components/empty-state";
 import { SpreadBadge } from "@/components/spread-badge";
-import { useMarkets } from "@/components/market-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useEconomicCalendar } from "@/lib/hooks/use-economic-calendar";
+import { useMarketData } from "@/lib/hooks/use-market-data";
 import { useMarketNews } from "@/lib/hooks/use-market-news";
 import { instruments, type MarketCategory } from "@/lib/mock/markets";
 import { cn, formatPrice, formatSignedPercent } from "@/lib/utils";
@@ -43,7 +43,7 @@ const impactTone: Record<string, string> = {
 };
 
 export function MarketsView() {
-  const quotes = useMarkets();
+  const { quotes } = useMarketData();
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";

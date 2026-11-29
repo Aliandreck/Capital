@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 
-import { useMarkets } from "@/components/market-provider";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -14,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { instruments } from "@/lib/mock/markets";
+import { useMarketData } from "@/lib/hooks/use-market-data";
 import { formatPips, spreadPips } from "@/lib/trading/calc";
 import { formatPrice, formatSignedPercent } from "@/lib/utils";
 
@@ -23,7 +23,7 @@ const categoryTone: Record<string, string> = {
 };
 
 export function MarketsTable() {
-  const quotes = useMarkets();
+  const { quotes } = useMarketData();
 
   return (
     <section id="markets" className="scroll-mt-20">

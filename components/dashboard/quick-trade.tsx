@@ -15,8 +15,8 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useTrading } from "@/components/trading-provider";
-import type { Quote } from "@/lib/hooks/use-mock-prices";
+import { useExecution } from "@/lib/hooks/use-execution";
+import type { Quote } from "@/lib/services/types";
 import { getInstrument } from "@/lib/mock/markets";
 import {
   marginRequired,
@@ -35,7 +35,7 @@ type QuickTradeProps = {
 
 export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const instrument = getInstrument(symbol);
-  const { openPosition } = useTrading();
+  const { placeOrder } = useExecution();
   const [side, setSide] = useState<TradeSide>("buy");
   const [lots, setLots] = useState("0.10");
   const [stopLoss, setStopLoss] = useState("");
@@ -73,13 +73,22 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   }
 
   function handleConfirm() {
-    const position = openPosition({
+    const result = placeOrder({
       symbol,
       side,
       lots: lotsValue,
       price,
     });
     setConfirmOpen(false);
+    if (!result.ok) {
+      toast.error(
+        result.reason === "LIVE_EXECUTION_NOT_ENABLED"
+          ? "Live execution is not yet available."
+          : "Order could not be placed.",
+      );
+      return;
+    }
+    const position = result.position;
     toast.success(
       `${side === "buy" ? "Buy" : "Sell"} ${position.lots.toFixed(2)} ${symbol} opened @ ${formatPrice(position.openPrice, instrument.precision)}`,
       {

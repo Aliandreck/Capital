@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowDownRight, ArrowUpRight } from "lucide-react";
 
-import { useMarkets } from "@/components/market-provider";
+import { useMarketData } from "@/lib/hooks/use-market-data";
 import {
   getInstrument,
   tickerSymbols,
@@ -44,7 +44,7 @@ function TickerChip({ item, hidden }: { item: TickerItem; hidden: boolean }) {
 }
 
 export function TickerStrip() {
-  const quotes = useMarkets();
+  const { quotes } = useMarketData();
 
   const items: TickerItem[] = tickerSymbols.flatMap((symbol) => {
     const quote = quotes[symbol];

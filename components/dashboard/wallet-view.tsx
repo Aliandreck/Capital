@@ -12,10 +12,10 @@ import {
 
 import { DepositModal } from "@/components/dashboard/deposit-modal";
 import { EmptyState } from "@/components/empty-state";
-import { useTrading } from "@/components/trading-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useAccount } from "@/lib/hooks/use-account";
 import { useFlash } from "@/lib/hooks/use-flash";
 import { cn, formatMoney } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ const methodIcons = {
 } as const;
 
 export function WalletView() {
-  const { balance, transactions } = useTrading();
+  const { balance, transactions } = useAccount();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
   const flash = useFlash(balance);

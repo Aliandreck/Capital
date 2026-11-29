@@ -4,12 +4,12 @@ import { useState } from "react";
 import { ArrowUpRight, Info, Plus } from "lucide-react";
 
 import { DepositModal } from "@/components/dashboard/deposit-modal";
-import { useMarkets } from "@/components/market-provider";
-import { useTrading } from "@/components/trading-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useAccount } from "@/lib/hooks/use-account";
+import { useMarketData } from "@/lib/hooks/use-market-data";
 import { demoAccount } from "@/lib/mock/account";
 import { getInstrument } from "@/lib/mock/markets";
 import { marginRequired, positionPnl } from "@/lib/trading/calc";
@@ -52,8 +52,8 @@ function Metric({
 }
 
 export function AccountSummary() {
-  const quotes = useMarkets();
-  const { balance, positions, closedPositions } = useTrading();
+  const { quotes } = useMarketData();
+  const { balance, positions, closedPositions } = useAccount();
   const [depositOpen, setDepositOpen] = useState(false);
   const flash = useFlash(balance);
 

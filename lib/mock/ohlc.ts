@@ -1,13 +1,8 @@
 // MOCK — replace with real OHLC candles from your market-data provider.
 
-export type Candle = {
-  /** Unix timestamp in seconds (candle open time). */
-  time: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-};
+import type { Candle } from "@/lib/services/types";
+
+export type { Candle };
 
 function hashSeed(value: string): number {
   let hash = 2166136261;

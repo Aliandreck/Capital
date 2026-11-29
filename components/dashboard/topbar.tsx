@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { useTrading } from "@/components/trading-provider";
+import { useAccount } from "@/lib/hooks/use-account";
 import { MobileSidebar } from "./sidebar";
 import { NotificationsPanel, notifications } from "./notifications-panel";
 
@@ -41,7 +41,7 @@ export function Topbar({ email }: { email: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { readNotifications } = useTrading();
+  const { readNotifications } = useAccount();
   const query = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(query);
   const [notificationsOpen, setNotificationsOpen] = useState(false);

@@ -5,9 +5,9 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Receipt } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
-import { useTrading } from "@/components/trading-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { useAccount } from "@/lib/hooks/use-account";
 import { getInstrument } from "@/lib/mock/markets";
 import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
@@ -20,7 +20,7 @@ const sortLabels: Record<SortKey, string> = {
 };
 
 export function HistoryView() {
-  const { closedPositions } = useTrading();
+  const { closedPositions } = useAccount();
   const [sort, setSort] = useState<SortKey>("date");
 
   const rows = useMemo(() => {

@@ -70,7 +70,7 @@ Deploying? Add the deployed callback URL (`https://your-domain/auth/callback`) t
 | `/dashboard/*` protection | **Real** — unauthenticated visitors are redirected to `/login?next=…` |
 | Profiles table + RLS | **Real** — schema provided in `supabase/schema.sql`; editable from `/dashboard/settings` |
 | Session persistence ("Remember me" = 30-day cookie) | **Real** |
-| Prices, spreads, 24h changes | **Simulated by default** — random walk in [`lib/hooks/use-mock-prices.ts`](lib/hooks/use-mock-prices.ts), seeded from [`lib/mock/markets.ts`](lib/mock/markets.ts). Optional Deriv tick stream via `NEXT_PUBLIC_USE_LIVE_DATA=true`. |
+| Prices, spreads, 24h changes | **Simulated by default** — random walk in [`lib/services/demo/market-data.ts`](lib/services/demo/market-data.ts), seeded from [`lib/mock/markets.ts`](lib/mock/markets.ts). `NEXT_PUBLIC_DATA_MODE=live` switches to the Deriv tick stream. |
 | Candlestick history | **Synthetic by default** — deterministic OHLC generator in [`lib/mock/ohlc.ts`](lib/mock/ohlc.ts). Optional OANDA practice candles through `app/api/candles/route.ts`. |
 | Account balance, margin, equity, P&L | **Simulated, stateful** — starts at $100,000 and updates as you open/close trades, deposit, or withdraw. Persisted in `localStorage` under `capitalt.*`. |
 | Watchlist, notifications | **Stateful demo** — favorites and notification read state persist per browser |
@@ -89,26 +89,37 @@ All simulated data lives in one place, marked `// MOCK — replace with real fee
 - `lib/mock/markets.ts` — 12 instruments (10 forex pairs + gold/silver) with pip size, contract size, and starting quotes
 - `lib/mock/account.ts` — decorative landing-card account values
 - `lib/mock/ohlc.ts` — deterministic candle generator
-- `lib/hooks/use-mock-prices.ts` — client-side quote simulation
+- `lib/services/demo/market-data.ts` — client-side quote simulation used by the demo adapter
+
+### Switching between demo and live
+
+All market, execution, and account access goes through typed adapters in `lib/services`. Components only touch the hooks (`useMarketData`, `useExecution`, `useAccount`); they never import a service instance directly, so the mode can change without editing UI code.
+
+| Mode | Quotes | Account state | Execution | Payments |
+| --- | --- | --- | --- | --- |
+| `demo` (default) | Random walk in `lib/services/demo/market-data.ts` | `localStorage` under `capitalt.*` | Simulated fills after 400 ms; deposits/withdrawals process for 2 s | Simulated |
+| `live` | Deriv tick stream (`wss://ws.derivws.com/websockets/v3?app_id=1089`); falls back to the demo stream after 3 consecutive failures | Supabase `profiles.balance`, `positions`, and `trade_history` for `auth.uid()` | Disabled — Buy/Sell confirm shows “Live execution is not yet available.” | Disabled — Deposit/Withdraw shows “Payments are not yet enabled.” |
+
+Set `NEXT_PUBLIC_DATA_MODE=live` in `.env.local` and restart the dev server. Run the `positions` and `trade_history` statements in `supabase/schema.sql` first. Set it back to `demo` (or remove the variable) to return to the self-contained simulator.
 
 ### Swapping mocks for live forex APIs
 
-Set `NEXT_PUBLIC_USE_LIVE_DATA=true` in `.env.local` and restart. Each feed falls back to its simulated counterpart on error, so the UI never goes blank.
+Quotes and account state follow `NEXT_PUBLIC_DATA_MODE` (see above). News and calendar feeds still use `NEXT_PUBLIC_USE_LIVE_DATA=true`; each feed falls back to its simulated counterpart on error, so the UI never goes blank.
 
 | Feed | Source | Env | Notes |
 | --- | --- | --- | --- |
-| Ticks | Deriv WebSocket (`wss://ws.derivws.com/websockets/v3?app_id=1089`) | `NEXT_PUBLIC_USE_LIVE_DATA=true` | Subscribes to `frxEURUSD`…`frxXAGUSD`; ask is derived from the quote plus each instrument's spread. Exponential backoff (1s, 2s, 4s, capped at 30s), one reconnect toast, then falls back to simulation after 3 failed attempts. |
-| Candles | OANDA practice REST | `OANDA_API_TOKEN` (server-only) | `app/api/candles/route.ts` proxies OANDA so the token never reaches the browser. Falls back to synthetic candles on 4xx/5xx. |
+| Ticks | Deriv WebSocket (`wss://ws.derivws.com/websockets/v3?app_id=1089`) | `NEXT_PUBLIC_DATA_MODE=live` | Subscribes to `frxEURUSD`…`frxXAGUSD`; ask is derived from the quote plus each instrument's spread. Exponential backoff (1s, 2s, 4s, capped at 30s), then falls back to the demo stream after 3 consecutive failures with one console warning. |
+| Candles | Synthetic in both modes | — | Live mode uses the same deterministic generator for now; the OANDA proxy (`app/api/candles/route.ts`, `OANDA_API_TOKEN`, server-only) is the intended future source. |
 | News | ForexFactory via rss2json | `NEXT_PUBLIC_USE_LIVE_DATA=true` | Falls back to three static headlines. |
 | Calendar | faireconomy weekly JSON | `NEXT_PUBLIC_USE_LIVE_DATA=true` | Falls back to a static this-week schedule. |
 
-Responses are cached in `sessionStorage` for 60 seconds and fetched client-side with `AbortController`. Keep the flag `false` for deterministic demos.
+Responses are cached in `sessionStorage` for 60 seconds and fetched client-side with `AbortController`. Keep the flags off for deterministic demos.
 
 > **Why OANDA is proxied:** a `NEXT_PUBLIC_*` OANDA token would be bundled into client JavaScript. The server route keeps it private, at the cost of one extra hop.
 
 ### Phase 2
 
-The intended next step is real order execution and server-side portfolio state. Quotes are read through `MarketProvider` / `useMarkets()` and trades through `TradingProvider` / `useTrading()`, so both backends can be replaced behind those boundaries without touching dashboard components.
+The adapter layer is in place behind `lib/services`. The next step is live order routing and server-side portfolio writes: implement `placeOrder` / `closePosition` in `lib/services/live/execution.ts`, connect a payments provider behind the live account service, and keep the component hooks (`useMarketData`, `useExecution`, `useAccount`) unchanged.
 
 ---
 
@@ -168,14 +179,13 @@ components/
   legal/                        # contact form
   charts/                       # lightweight-charts wrapper + SVG mini candles
   ui/                           # shadcn-style primitives (button, input, dialog, …)
-  market-provider.tsx           # quote context (live or simulated)
-  trading-provider.tsx          # balance, positions, history, favorites, notifications
   theme-provider.tsx            # next-themes provider
   theme-toggle.tsx              # dark/light toggle button
   wordmark.tsx                  # reusable Xelon Market wordmark
 lib/
   auth/                         # error mapping + redirect sanitizing
-  hooks/                        # mock/live prices, candles, news, calendar, storage, flash
+  hooks/                        # useMarketData/useExecution/useAccount + news, calendar, storage, flash
+  services/                     # typed adapters: types.ts, index.ts, demo/, live/
   mock/                         # markets, account, OHLC
   trading/                      # types + pip/margin/P&L math
   supabase/                     # browser/server clients, env, middleware
@@ -191,7 +201,7 @@ Design tokens live in `app/globals.css` as HSL CSS variables with light values i
 ## Known limitations
 
 - Auth is wired to Supabase through `@supabase/ssr`. Add your project URL and anon/publishable key to `.env.local`, run `supabase/schema.sql` once, and confirm your project's email settings (signup requires email confirmation unless disabled in the Supabase dashboard).
-- Trading state (balance, positions, history, favorites, notification reads) lives in the browser's `localStorage`; it is per-device and resets when site data is cleared. It is not synced across tabs or to Supabase.
-- Mock quotes are generated locally per browser tab, so two tabs will not agree on prices unless live data is enabled.
-- Live Deriv ticks stream quotes only; order execution remains simulated. OANDA news/calendar feeds are best-effort and may be unavailable.
+- In `demo` mode, trading state (balance, positions, history, favorites, notification reads) lives in the browser's `localStorage`; it is per-device and resets when site data is cleared. It is not synced across tabs.
+- Demo quotes are generated locally per browser tab, so two tabs will not agree on prices. In `live` mode a single Deriv stream is shared by every component on the page.
+- Live mode streams quotes and reads `profiles.balance`, `positions`, and `trade_history` from Supabase (read-only for now). Order execution and payments are intentionally disabled and surface the two live-mode toasts. News/calendar feeds are best-effort and may be unavailable.
 - No real order execution, KYC, admin panel, or payments — by design.

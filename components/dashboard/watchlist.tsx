@@ -12,8 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useTrading } from "@/components/trading-provider";
-import type { Quotes } from "@/lib/hooks/use-mock-prices";
+import { useAccount } from "@/lib/hooks/use-account";
+import type { Quotes } from "@/lib/services/types";
 import { getInstrument, watchlistSymbols } from "@/lib/mock/markets";
 import { cn, formatPrice, formatSignedPercent } from "@/lib/utils";
 
@@ -32,7 +32,7 @@ export function Watchlist({
   query,
   onClearQuery,
 }: WatchlistProps) {
-  const { favorites, toggleFavorite } = useTrading();
+  const { favorites, toggleFavorite } = useAccount();
   const normalized = query.trim().toLowerCase();
 
   const visible = watchlistSymbols

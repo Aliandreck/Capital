@@ -11,7 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useTrading } from "@/components/trading-provider";
+import { useAccount } from "@/lib/hooks/use-account";
 import { cn } from "@/lib/utils";
 
 export const notifications = [
@@ -53,7 +53,7 @@ export function NotificationsPanel({
   onOpenChange: (open: boolean) => void;
 }) {
   const { readNotifications, markNotificationRead, markAllNotificationsRead } =
-    useTrading();
+    useAccount();
   const unread = notifications.filter(
     (item) => !readNotifications.includes(item.id),
   ).length;

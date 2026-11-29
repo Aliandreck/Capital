@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 
-import { useMarkets } from "@/components/market-provider";
-import { useTrading } from "@/components/trading-provider";
+import { useAccount } from "@/lib/hooks/use-account";
+import { useMarketData } from "@/lib/hooks/use-market-data";
 import { isKnownSymbol } from "@/lib/mock/markets";
 import { AccountSummary } from "./account-summary";
 import { ChartPanel } from "./chart-panel";
@@ -17,8 +17,8 @@ import { Watchlist } from "./watchlist";
 const FALLBACK_SYMBOL = "XAUUSD";
 
 export function DashboardView() {
-  const quotes = useMarkets();
-  const { ready } = useTrading();
+  const { quotes } = useMarketData();
+  const { ready } = useAccount();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [booted, setBooted] = useState(false);

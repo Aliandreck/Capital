@@ -14,8 +14,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useMarkets } from "@/components/market-provider";
-import { useTrading } from "@/components/trading-provider";
+import { useAccount } from "@/lib/hooks/use-account";
+import { useExecution } from "@/lib/hooks/use-execution";
+import { useMarketData } from "@/lib/hooks/use-market-data";
 import { getInstrument } from "@/lib/mock/markets";
 import { positionPnl } from "@/lib/trading/calc";
 import type { Position } from "@/lib/trading/types";
@@ -29,7 +30,7 @@ function PositionRow({
   position: Position;
   onClose: (position: Position) => void;
 }) {
-  const quotes = useMarkets();
+  const { quotes } = useMarketData();
   const instrument = getInstrument(position.symbol);
   const quote = quotes[position.symbol];
   const currentPrice = quote
@@ -104,8 +105,9 @@ function PositionRow({
 }
 
 export function OpenPositions() {
-  const quotes = useMarkets();
-  const { positions, closePosition } = useTrading();
+  const { quotes } = useMarketData();
+  const { positions } = useAccount();
+  const { closePosition } = useExecution();
   const [closing, setClosing] = useState<Position | null>(null);
 
   const closingQuote = closing ? quotes[closing.symbol] : null;
@@ -120,14 +122,18 @@ export function OpenPositions() {
     if (!closing || closingPrice === undefined) {
       return;
     }
-    const pnl = closePosition(closing.id, closingPrice);
+    const result = closePosition(closing.id, closingPrice);
     setClosing(null);
-    if (pnl === null) {
-      toast.error("Position not found");
+    if (!result.ok) {
+      toast.error(
+        result.reason === "LIVE_EXECUTION_NOT_ENABLED"
+          ? "Live execution is not yet available."
+          : "Position not found",
+      );
       return;
     }
-    toast(pnl >= 0 ? "Position closed in profit" : "Position closed at a loss", {
-      description: `${closing.symbol} · realized P/L ${formatMoney(pnl)}`,
+    toast(result.realizedPnl >= 0 ? "Position closed in profit" : "Position closed at a loss", {
+      description: `${closing.symbol} · realized P/L ${formatMoney(result.realizedPnl)}`,
     });
   }
 

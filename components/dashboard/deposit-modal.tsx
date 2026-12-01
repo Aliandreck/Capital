@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -9,8 +9,10 @@ import {
   LoaderCircle,
   Smartphone,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { checkDepositStatus } from "@/app/actions/mpesa";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,15 +25,63 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAccount } from "@/lib/hooks/use-account";
+import type { DepositStatusResult } from "@/lib/services/types";
 import { cn, formatMoney } from "@/lib/utils";
 
 type DepositTab = "deposit" | "withdraw";
+type Stage = "form" | "confirm" | "processing" | "waiting";
 
-const methods = [
+type PaymentMethod = {
+  id: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  disabled?: boolean;
+};
+
+const demoMethods: PaymentMethod[] = [
   { id: "card", label: "Card", hint: "Visa / Mastercard", icon: CreditCard },
-  { id: "bank", label: "Bank transfer", hint: "1–2 business days", icon: Banknote },
+  {
+    id: "bank",
+    label: "Bank transfer",
+    hint: "1–2 business days",
+    icon: Banknote,
+  },
   { id: "mobile", label: "Mobile money", hint: "Instant", icon: Smartphone },
 ];
+
+const liveMethods: PaymentMethod[] = [
+  { id: "mpesa", label: "M-Pesa", hint: "STK push", icon: Smartphone },
+  {
+    id: "card",
+    label: "Card",
+    hint: "Coming soon",
+    icon: CreditCard,
+    disabled: true,
+  },
+  {
+    id: "bank",
+    label: "Bank",
+    hint: "Coming soon",
+    icon: Banknote,
+    disabled: true,
+  },
+];
+
+const POLL_INTERVAL_MS = 2000;
+const POLL_TIMEOUT_MS = 60_000;
+const LIVE_MIN_KES = 1;
+const LIVE_MAX_KES = 150_000;
+const DEMO_MAX_AMOUNT = 1_000_000;
+
+function isValidPhone(value: string): boolean {
+  const digits = value.replace(/[\s\-().+]/g, "");
+  return /^(?:254|0)[71]\d{8}$/.test(digits);
+}
+
+function formatKes(value: number): string {
+  return `KES ${Math.round(value).toLocaleString("en-KE")}`;
+}
 
 type DepositModalProps = {
   open: boolean;
@@ -44,57 +94,104 @@ export function DepositModal({
   onOpenChange,
   defaultTab = "deposit",
 }: DepositModalProps) {
-  const { balance, deposit, withdraw, mode } = useAccount();
+  const { balance, deposit, withdraw, mode, refresh } = useAccount();
   const [tab, setTab] = useState<DepositTab>(defaultTab);
   const [amount, setAmount] = useState("500");
   const [method, setMethod] = useState("card");
+  const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [stage, setStage] = useState<"form" | "confirm" | "processing">("form");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [stage, setStage] = useState<Stage>("form");
+
+  // Incremented to abandon an in-flight poll loop (new attempt or unmount).
+  const pollToken = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      pollToken.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (open) {
       setTab(defaultTab);
       setStage("form");
       setError(null);
+      setPhoneError(null);
       setAmount("500");
+      setPhone("");
+      const live = defaultTab === "deposit" && mode === "live";
+      setMethod(live ? "mpesa" : "card");
     }
-  }, [open, defaultTab]);
+  }, [open, defaultTab, mode]);
+
+  const liveDeposit = mode === "live" && tab === "deposit";
+  const methods = liveDeposit ? liveMethods : demoMethods;
 
   const amountValue = Number.parseFloat(amount);
   const validAmount =
-    Number.isFinite(amountValue) && amountValue > 0 && amountValue <= 1_000_000;
+    Number.isFinite(amountValue) &&
+    (liveDeposit
+      ? Number.isInteger(amountValue) &&
+        amountValue >= LIVE_MIN_KES &&
+        amountValue <= LIVE_MAX_KES
+      : amountValue > 0 && amountValue <= DEMO_MAX_AMOUNT);
+
   const methodLabel =
     methods.find((item) => item.id === method)?.label ?? "Bank transfer";
+  const displayAmount = validAmount
+    ? liveDeposit
+      ? formatKes(amountValue)
+      : formatMoney(amountValue)
+    : "";
 
   function reset(nextTab: DepositTab) {
     setTab(nextTab);
     setStage("form");
     setError(null);
+    setPhoneError(null);
+    setMethod(nextTab === "deposit" && mode === "live" ? "mpesa" : "card");
   }
 
   function handleSubmit() {
+    setError(null);
+    setPhoneError(null);
+
     if (!validAmount) {
-      setError("Enter an amount between 1 and 1,000,000.");
+      setError(
+        liveDeposit
+          ? "Enter a whole amount between 1 and 150,000 KES."
+          : "Enter an amount between 1 and 1,000,000.",
+      );
+      return;
+    }
+    if (liveDeposit && !isValidPhone(phone)) {
+      setPhoneError("Enter a valid Safaricom number, e.g. 0712 345 678.");
       return;
     }
     if (tab === "withdraw" && mode !== "live" && amountValue > balance) {
       setError(`You can withdraw up to ${formatMoney(balance)}.`);
       return;
     }
-    setError(null);
+
     if (tab === "withdraw") {
       setStage("confirm");
       return;
     }
-    process();
+    void process();
   }
 
   async function process() {
+    if (liveDeposit) {
+      await processLiveDeposit();
+      return;
+    }
+
     setStage("processing");
 
     const result =
       tab === "deposit"
-        ? await deposit(amountValue, methodLabel)
+        ? await deposit(amountValue, { method: methodLabel })
         : await withdraw(amountValue, methodLabel);
 
     if (!result.ok) {
@@ -113,7 +210,7 @@ export function DepositModal({
     }
 
     if (tab === "deposit") {
-      toast.success(`Deposit received`, {
+      toast.success("Deposit received", {
         description: `${formatMoney(amountValue)} via ${methodLabel}. New balance ${formatMoney(balance + amountValue)}.`,
       });
     } else {
@@ -125,10 +222,103 @@ export function DepositModal({
     onOpenChange(false);
   }
 
-  const busy = stage === "processing";
+  async function processLiveDeposit() {
+    setStage("processing");
+
+    try {
+      const result = await deposit(amountValue, { phone });
+
+      if (!result.ok) {
+        setStage("form");
+        if (result.reason === "INVALID_PHONE") {
+          setPhoneError("Enter a valid Safaricom number, e.g. 0712 345 678.");
+        } else if (result.reason === "PAYMENTS_NOT_ENABLED") {
+          toast.error("M-Pesa is not configured yet.", {
+            description:
+              "Add the MPESA_* and SUPABASE_SERVICE_ROLE_KEY variables to .env.local and restart the server.",
+          });
+        } else if (result.reason === "INVALID_AMOUNT") {
+          setError("Enter a whole amount between 1 and 150,000 KES.");
+        } else if (result.reason === "DARAJA_ERROR") {
+          toast.error("M-Pesa request failed", {
+            description:
+              "Too many attempts or Safaricom rejected the request. Try again shortly.",
+          });
+        } else {
+          toast.error("Deposit failed", {
+            description: "Please try again.",
+          });
+        }
+        return;
+      }
+
+      setStage("waiting");
+      toast.info("Check your phone for the M-Pesa prompt", {
+        description: `${formatKes(amountValue)} to ${phone}. Enter your PIN to confirm.`,
+      });
+      await pollDeposit(result.invoiceId, amountValue);
+    } catch {
+      setStage("form");
+      toast.error("Could not start the deposit", {
+        description: "Sign in and try again.",
+      });
+    }
+  }
+
+  async function pollDeposit(invoiceId: string, polledAmount: number) {
+    const token = ++pollToken.current;
+    const deadline = Date.now() + POLL_TIMEOUT_MS;
+
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      if (pollToken.current !== token) {
+        return;
+      }
+
+      let status: DepositStatusResult;
+      try {
+        status = await checkDepositStatus(invoiceId);
+      } catch {
+        continue;
+      }
+
+      if (status.status === "completed") {
+        await refresh();
+        setStage("form");
+        onOpenChange(false);
+        toast.success(`Deposit of ${formatKes(polledAmount)} confirmed`, {
+          description: status.receipt
+            ? `M-Pesa receipt ${status.receipt}.`
+            : undefined,
+        });
+        return;
+      }
+
+      if (status.status === "failed") {
+        setStage("form");
+        toast.error("Deposit failed", { description: status.reason });
+        return;
+      }
+    }
+
+    if (pollToken.current !== token) {
+      return;
+    }
+    setStage("form");
+    onOpenChange(false);
+    toast.info(
+      "No confirmation received. If you paid, your balance will update shortly.",
+    );
+  }
+
+  const busy = stage === "processing" || stage === "waiting";
+  const processing = stage === "processing";
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !processing && onOpenChange(next)}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Manage funds</DialogTitle>
@@ -170,12 +360,15 @@ export function DepositModal({
 
         <div className="mt-4 space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="fund-amount">Amount (USD)</Label>
+            <Label htmlFor="fund-amount">
+              Amount ({liveDeposit ? "KES" : "USD"})
+            </Label>
             <Input
               id="fund-amount"
               type="number"
               inputMode="decimal"
               min="1"
+              max={liveDeposit ? "150000" : "1000000"}
               step="1"
               value={amount}
               onChange={(event) => {
@@ -194,12 +387,50 @@ export function DepositModal({
             ) : null}
           </div>
 
+          {liveDeposit ? (
+            <div className="space-y-2">
+              <Label htmlFor="mpesa-phone">M-Pesa phone</Label>
+              <Input
+                id="mpesa-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="07XX XXX XXX"
+                value={phone}
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setPhoneError(null);
+                }}
+                aria-invalid={Boolean(phoneError)}
+                aria-describedby={
+                  phoneError ? "mpesa-phone-error" : undefined
+                }
+                disabled={busy}
+                className="font-mono tabular-nums"
+              />
+              {phoneError ? (
+                <p
+                  id="mpesa-phone-error"
+                  className="text-xs text-loss"
+                  role="alert"
+                >
+                  {phoneError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="space-y-2">
             <p className="text-sm font-medium">Method</p>
-            <div className="space-y-1.5" role="radiogroup" aria-label="Funding method">
+            <div
+              className="space-y-1.5"
+              role="radiogroup"
+              aria-label="Funding method"
+            >
               {methods.map((item) => {
                 const Icon = item.icon;
                 const active = method === item.id;
+                const disabled = busy || item.disabled === true;
                 return (
                   <button
                     key={item.id}
@@ -207,12 +438,13 @@ export function DepositModal({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setMethod(item.id)}
-                    disabled={busy}
+                    disabled={disabled}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[13px] transition-colors",
                       active
                         ? "border-primary/50 bg-primary/[0.07]"
                         : "border-line hover:bg-foreground/[0.025]",
+                      disabled && "cursor-not-allowed opacity-50",
                     )}
                   >
                     <Icon
@@ -238,6 +470,22 @@ export function DepositModal({
               be reversed.
             </div>
           ) : null}
+
+          {stage === "waiting" ? (
+            <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/[0.06] p-3 text-[12px]">
+              <LoaderCircle
+                className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-brand"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-medium">Waiting for M-Pesa confirmation…</p>
+                <p className="text-muted-foreground">
+                  Approve the prompt on your phone. This window closes
+                  automatically after 60 seconds.
+                </p>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <DialogFooter>
@@ -254,6 +502,15 @@ export function DepositModal({
                 Confirm withdrawal
               </Button>
             </>
+          ) : stage === "waiting" ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="w-full sm:w-auto"
+            >
+              Close
+            </Button>
           ) : (
             <Button
               type="button"
@@ -262,15 +519,15 @@ export function DepositModal({
               aria-busy={busy}
               className="w-full sm:w-auto"
             >
-              {busy ? (
+              {processing ? (
                 <>
                   <LoaderCircle className="animate-spin" aria-hidden="true" />
                   Processing…
                 </>
               ) : tab === "deposit" ? (
-                `Deposit ${validAmount ? formatMoney(amountValue) : ""}`
+                `Deposit ${displayAmount}`
               ) : (
-                `Withdraw ${validAmount ? formatMoney(amountValue) : ""}`
+                `Withdraw ${displayAmount}`
               )}
             </Button>
           )}

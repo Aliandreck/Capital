@@ -7,12 +7,14 @@ import { getServices } from "@/lib/services";
 import type {
   AccountSnapshot,
   DataMode,
+  DepositOptions,
+  DepositResult,
   PaymentResult,
 } from "@/lib/services/types";
 
 export type AccountState = AccountSnapshot & {
   mode: DataMode;
-  deposit: (amount: number, method: string) => Promise<PaymentResult>;
+  deposit: (amount: number, options?: DepositOptions) => Promise<DepositResult>;
   withdraw: (amount: number, method: string) => Promise<PaymentResult>;
   toggleFavorite: (symbol: string) => void;
   markNotificationRead: (id: string) => void;

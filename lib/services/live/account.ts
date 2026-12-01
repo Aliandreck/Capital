@@ -1,13 +1,17 @@
+import { initiateDeposit } from "@/app/actions/mpesa";
 import { createClient } from "@/lib/supabase/client";
 import type {
   ClosedPosition,
   Favorites,
   Position,
   TradeSide,
+  Transaction,
 } from "@/lib/trading/types";
 import type {
   AccountService,
   AccountSnapshot,
+  DepositOptions,
+  DepositResult,
   PaymentResult,
 } from "@/lib/services/types";
 
@@ -106,6 +110,19 @@ function parseClosedPosition(value: unknown): ClosedPosition | null {
   };
 }
 
+function parseDepositTransaction(value: unknown): Transaction | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const id = readString(value.id);
+  const amount = readNumber(value.amount);
+  const createdAt = readTimestamp(value.created_at);
+  if (!id || amount === null || createdAt === null) {
+    return null;
+  }
+  return { id, type: "deposit", amount, method: "M-Pesa", createdAt };
+}
+
 function parseBalance(value: unknown): number {
   if (!isRecord(value)) {
     return 0;
@@ -191,10 +208,16 @@ class LiveAccountService implements AccountService {
     await this.load();
   };
 
-  deposit = async (): Promise<PaymentResult> => ({
-    ok: false,
-    reason: "PAYMENTS_NOT_ENABLED",
-  });
+  deposit = async (
+    amount: number,
+    options?: DepositOptions,
+  ): Promise<DepositResult> => {
+    const phone = options?.phone?.trim();
+    if (!phone) {
+      return { ok: false, reason: "INVALID_PHONE" };
+    }
+    return initiateDeposit({ phone, amount });
+  };
 
   withdraw = async (): Promise<PaymentResult> => ({
     ok: false,
@@ -247,25 +270,37 @@ class LiveAccountService implements AccountService {
         return;
       }
 
-      const [profileResult, positionsResult, historyResult] = await Promise.all([
-        supabase.from("profiles").select("balance").eq("id", user.id).maybeSingle(),
-        supabase
-          .from("positions")
-          .select("id, symbol, side, lots, open_price, opened_at")
-          .eq("user_id", user.id)
-          .order("opened_at", { ascending: false }),
-        supabase
-          .from("trade_history")
-          .select(
-            "id, symbol, side, lots, open_price, opened_at, close_price, closed_at, realized_pnl",
-          )
-          .eq("user_id", user.id)
-          .order("closed_at", { ascending: false }),
-      ]);
+      const [profileResult, positionsResult, historyResult, depositResult] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select("balance")
+            .eq("id", user.id)
+            .maybeSingle(),
+          supabase
+            .from("positions")
+            .select("id, symbol, side, lots, open_price, opened_at")
+            .eq("user_id", user.id)
+            .order("opened_at", { ascending: false }),
+          supabase
+            .from("trade_history")
+            .select(
+              "id, symbol, side, lots, open_price, opened_at, close_price, closed_at, realized_pnl",
+            )
+            .eq("user_id", user.id)
+            .order("closed_at", { ascending: false }),
+          supabase
+            .from("deposit_intents")
+            .select("id, amount, created_at")
+            .eq("user_id", user.id)
+            .eq("status", "completed")
+            .order("created_at", { ascending: false }),
+        ]);
 
       const profileRow: unknown = profileResult.data;
       const positionRows: unknown = positionsResult.data;
       const historyRows: unknown = historyResult.data;
+      const depositRows: unknown = depositResult.data;
 
       const positions = Array.isArray(positionRows)
         ? positionRows
@@ -279,12 +314,18 @@ class LiveAccountService implements AccountService {
             .filter((row): row is ClosedPosition => row !== null)
         : [];
 
+      const transactions = Array.isArray(depositRows)
+        ? depositRows
+            .map((row) => parseDepositTransaction(row))
+            .filter((row): row is Transaction => row !== null)
+        : [];
+
       this.setState({
         ready: true,
         balance: parseBalance(profileRow),
         positions,
         closedPositions,
-        transactions: [],
+        transactions,
         favorites,
         readNotifications,
       });

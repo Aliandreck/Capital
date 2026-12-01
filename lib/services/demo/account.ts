@@ -9,6 +9,8 @@ import {
 import type {
   AccountService,
   AccountSnapshot,
+  DepositOptions,
+  DepositResult,
   PaymentResult,
 } from "@/lib/services/types";
 
@@ -177,7 +179,10 @@ class DemoAccountStore implements DemoAccountService {
     // Demo state is local; nothing to reload from a server.
   };
 
-  deposit = async (amount: number, method: string): Promise<PaymentResult> => {
+  deposit = async (
+    amount: number,
+    options?: DepositOptions,
+  ): Promise<DepositResult> => {
     if (!Number.isFinite(amount) || amount <= 0) {
       return { ok: false, reason: "INVALID_AMOUNT" };
     }
@@ -190,13 +195,17 @@ class DemoAccountStore implements DemoAccountService {
           id: makeId(),
           type: "deposit",
           amount,
-          method,
+          method: options?.method ?? "Card",
           createdAt: Date.now(),
         },
         ...this.state.transactions,
       ],
     });
-    return { ok: true };
+    return {
+      ok: true,
+      invoiceId: `demo-invoice-${makeId()}`,
+      checkoutRequestId: `demo-${makeId()}`,
+    };
   };
 
   withdraw = async (amount: number, method: string): Promise<PaymentResult> => {

@@ -76,7 +76,7 @@ Deploying? Add the deployed callback URL (`https://your-domain/auth/callback`) t
 | Watchlist, notifications | **Stateful demo** — favorites and notification read state persist per browser |
 | Quick Trade | **Simulated execution** — validates lots, shows a confirmation modal with pip value and estimated margin, then stores a position with live P&L. Nothing is sent to a broker. |
 | Close position | **Simulated** — confirmation modal, realized P&L credited/debited to the demo balance, archived in History |
-| Deposit / Withdraw | **Simulated** — method selector, 2-second processing state, balance and transaction log persisted in `localStorage` |
+| Deposit / Withdraw | **Demo: simulated** — method selector, 2-second processing state, balance and transaction log persisted in `localStorage`. **Live: M-Pesa STK Push deposits** through Daraja (requires the `MPESA_*` variables + service-role key); withdrawals still disabled |
 | Google / Apple sign-in | **UI only** — buttons show a "coming soon" toast; OAuth flows are out of scope |
 | Markets, Wallet, History, Settings pages | **Implemented** — live quotes, funding, closed-trade log, profile/theme/notification preferences |
 | Contact form | **Real validation** — server action; delivers through Resend when `RESEND_API_KEY` is set, otherwise acknowledges locally |
@@ -98,7 +98,7 @@ All market, execution, and account access goes through typed adapters in `lib/se
 | Mode | Quotes | Account state | Execution | Payments |
 | --- | --- | --- | --- | --- |
 | `demo` (default) | Random walk in `lib/services/demo/market-data.ts` | `localStorage` under `capitalt.*` | Simulated fills after 400 ms; deposits/withdrawals process for 2 s | Simulated |
-| `live` | Deriv tick stream (`wss://ws.derivws.com/websockets/v3?app_id=1089`); falls back to the demo stream after 3 consecutive failures | Supabase `profiles.balance`, `positions`, and `trade_history` for `auth.uid()` | Disabled — Buy/Sell confirm shows “Live execution is not yet available.” | Disabled — Deposit/Withdraw shows “Payments are not yet enabled.” |
+| `live` | Deriv tick stream (`wss://api.derivws.com/trading/v1/options/ws/public`); falls back to the demo stream after 3 consecutive failures | Supabase `profiles.balance`, `positions`, and `trade_history` for `auth.uid()` | Disabled — Buy/Sell confirm shows “Live execution is not yet available.” | M-Pesa STK Push deposits (Daraja) when `MPESA_*` is configured; withdrawals still disabled |
 
 Set `NEXT_PUBLIC_DATA_MODE=live` in `.env.local` and restart the dev server. Run the `positions` and `trade_history` statements in `supabase/schema.sql` first. Set it back to `demo` (or remove the variable) to return to the self-contained simulator.
 
@@ -121,7 +121,83 @@ Responses are cached in `sessionStorage` for 60 seconds and fetched client-side 
 
 ### Phase 2
 
-The adapter layer is in place behind `lib/services`. The next step is live order routing and server-side portfolio writes: implement `placeOrder` / `closePosition` in `lib/services/live/execution.ts`, connect a payments provider behind the live account service, and keep the component hooks (`useMarketData`, `useExecution`, `useAccount`) unchanged.
+The adapter layer is in place behind `lib/services`. Live deposits now route through M-Pesa (see below). The next step is live order routing and server-side portfolio writes: implement `placeOrder` / `closePosition` in `lib/services/live/execution.ts` and wire M-Pesa B2C withdrawals, keeping the component hooks (`useMarketData`, `useExecution`, `useAccount`) unchanged.
+
+---
+
+## M-Pesa deposits (Daraja)
+
+Live mode supports real M-Pesa STK Push deposits through Safaricom's Daraja API (`@kepas/daraja-js`). Demo mode is untouched: deposits stay local, take 2 seconds, and never call Safaricom.
+
+### Flow
+
+1. The deposit modal (live mode, Deposit tab) collects a Kenyan phone number and an amount in KES.
+2. [`initiateDeposit`](app/actions/mpesa.ts) validates the phone/amount, inserts a pending row into `deposit_intents`, and asks Daraja to send an STK Push.
+3. Safaricom posts the result to `/api/mpesa/callback?token=…` ([`app/api/mpesa/callback/route.ts`](app/api/mpesa/callback/route.ts)).
+4. The callback verifies the token, validates the body shape, checks idempotency, verifies the amount, then calls `finalize_deposit` — a security-definer function that marks the intent completed and credits `profiles.balance` in one transaction.
+5. While waiting, the modal polls `checkDepositStatus` every 2 seconds for up to 60 seconds, showing “Waiting for M-Pesa confirmation…”.
+
+### Where to put your M-Pesa keys
+
+| Variable | Where to get it |
+| --- | --- |
+| `MPESA_CONSUMER_KEY` | Daraja Portal → My Apps → your app → Keys tab |
+| `MPESA_CONSUMER_SECRET` | Daraja Portal → My Apps → your app → Keys tab |
+| `MPESA_SHORTCODE` | Your Till / Paybill number (sandbox: `174379`) |
+| `MPESA_PASSKEY` | Daraja Portal → your app → Lipa na M-Pesa Online → Passkey |
+| `MPESA_ENVIRONMENT` | `sandbox` or `production` |
+| `MPESA_CALLBACK_SECRET` | Generate yourself: `openssl rand -hex 32` |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` locally, your HTTPS URL when deployed |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` (server-only) |
+
+Put real values in `.env.local` (gitignored). In production, add the same variables under Vercel → Project → Settings → Environment Variables. Never prefix the service-role key with `NEXT_PUBLIC_`.
+
+Run the `deposit_intents` table and `finalize_deposit` function from `supabase/schema.sql` before the first live deposit.
+
+### Deploying to Vercel
+
+Add these under Vercel → Project → Settings → Environment Variables (Production and Preview), then redeploy:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable / anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only secret key (never `NEXT_PUBLIC_`) |
+| `NEXT_PUBLIC_DATA_MODE` | `live` (or `demo`) |
+| `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_ENVIRONMENT`, `MPESA_CALLBACK_SECRET` | As above |
+| `NEXT_PUBLIC_APP_URL` | `https://your-domain` |
+
+- `NEXT_PUBLIC_APP_URL` can be omitted on Vercel: the callback URL then derives from `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`. Set it explicitly when you use a custom domain.
+- Safaricom must be able to reach the deployment. Disable Vercel **Deployment Protection** for the domain you test — protected deployments answer `401` and callbacks never arrive.
+- Add the deployed origin to Supabase → Authentication → URL Configuration (Site URL and Redirect URLs) so email links point at the right domain.
+- Redeploy after changing any `NEXT_PUBLIC_*` variable: those are inlined at build time.
+
+### Testing against sandbox
+
+- Sandbox shortcode is `174379`; test MSISDN is `254708374149`; the sandbox PIN is documented in the Daraja portal.
+- Set `MPESA_ENVIRONMENT=sandbox` and use the sandbox consumer key/secret/passkey.
+- Safaricom must reach the callback URL over the public internet, so localhost will not work. Start a tunnel (e.g. `ngrok http 3000`), set `NEXT_PUBLIC_APP_URL` to the tunnel's HTTPS URL, restart the dev server, then deposit from the modal.
+- Watch the server logs: the callback logs the checkout id and outcome (`completed`, `already_completed`, `mismatch`, `failed`) — never full phone numbers or credentials.
+
+### Switching to production
+
+1. Set `MPESA_ENVIRONMENT=production`.
+2. Replace all four Daraja credentials (consumer key/secret, shortcode, passkey) with live values.
+3. Update `NEXT_PUBLIC_APP_URL` (and its Vercel env var) to the deployed HTTPS origin, then redeploy.
+4. Make a small real deposit to confirm the callback lands and the intent reaches `completed`.
+
+### Rotating the callback secret without downtime
+
+1. Generate a new secret with `openssl rand -hex 32`.
+2. Set it in Vercel → Environment Variables and redeploy. The route compares the URL token to the env value, so callbacks for in-flight intents that still carry the old token return 404. Safaricom retries callbacks; if you need to accept both during the window, temporarily have the route accept the previous secret too.
+3. Reconcile any pending intents whose callbacks were rejected during the switch.
+
+### Security notes
+
+- The callback is public. Three layers protect it: the `?token=` shared secret (constant-time comparison; mismatch returns 404), the body-shape guard, and the `deposit_intents` idempotency check.
+- `finalize_deposit` is `security definer` with `EXECUTE` revoked from `anon`/`authenticated` — only the service role (server) can credit balances.
+- Deposit attempts are rate limited to 3 per user per 10 minutes in memory; move this to Upstash Redis (or similar) before production.
+- No component imports `lib/mpesa/**`; only the server action and the callback route do.
 
 ---
 

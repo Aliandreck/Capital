@@ -146,3 +146,100 @@ create policy "Users can insert own trade history"
 insert into public.profiles (id)
 select id from auth.users
 on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- M-Pesa deposits (Daraja)
+-- ---------------------------------------------------------------------------
+-- Server actions insert pending intents; the public callback route (service
+-- role) finalizes them and credits profiles.balance. Users can only read
+-- their own intents.
+
+create table if not exists public.deposit_intents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete cascade not null,
+  invoice_id text unique not null,
+  checkout_request_id text,
+  amount numeric not null,
+  phone text not null,
+  status text check (status in ('pending','completed','failed','mismatch')) default 'pending' not null,
+  mpesa_receipt text,
+  failure_reason text,
+  created_at timestamptz default now() not null,
+  completed_at timestamptz
+);
+
+create index if not exists deposit_intents_checkout_request_id_idx
+  on public.deposit_intents (checkout_request_id);
+
+create index if not exists deposit_intents_user_id_created_at_idx
+  on public.deposit_intents (user_id, created_at desc);
+
+alter table public.deposit_intents enable row level security;
+
+drop policy if exists "own deposits - select" on public.deposit_intents;
+create policy "own deposits - select"
+  on public.deposit_intents
+  for select
+  using (auth.uid() = user_id);
+
+-- No insert/update policy for authenticated users on purpose: writes happen
+-- server-side through the service role (the deposit server action and the
+-- callback route), never from the browser.
+
+-- Atomically finalize a deposit: idempotency check, amount check, receipt,
+-- and balance credit in one transaction. SECURITY DEFINER so it can write
+-- profiles; EXECUTE is revoked from public/anon/authenticated and granted to
+-- the service role, so the browser cannot call it.
+create or replace function public.finalize_deposit(
+  p_checkout_request_id text,
+  p_receipt text,
+  p_amount numeric
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_intent public.deposit_intents%rowtype;
+begin
+  select *
+    into v_intent
+    from public.deposit_intents
+   where checkout_request_id = p_checkout_request_id
+     for update;
+
+  if not found then
+    return 'not_found';
+  end if;
+
+  if v_intent.status = 'completed' then
+    return 'already_completed';
+  end if;
+
+  if abs(v_intent.amount - p_amount) > 1 then
+    update public.deposit_intents
+       set status = 'mismatch',
+           failure_reason = 'Callback amount did not match the intent'
+     where id = v_intent.id;
+    return 'mismatch';
+  end if;
+
+  update public.deposit_intents
+     set status = 'completed',
+         mpesa_receipt = p_receipt,
+         completed_at = now()
+   where id = v_intent.id;
+
+  update public.profiles
+     set balance = balance + p_amount
+   where id = v_intent.user_id;
+
+  return 'completed';
+end;
+$$;
+
+revoke all on function public.finalize_deposit(text, text, numeric)
+  from public, anon, authenticated;
+grant execute on function public.finalize_deposit(text, text, numeric)
+  to service_role;

@@ -23,10 +23,11 @@ const methodIcons = {
   Card: CreditCard,
   "Bank transfer": Banknote,
   "Mobile money": Smartphone,
+  "M-Pesa": Smartphone,
 } as const;
 
 export function WalletView() {
-  const { balance, transactions } = useAccount();
+  const { balance, transactions, mode } = useAccount();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
   const flash = useFlash(balance);
@@ -94,7 +95,9 @@ export function WalletView() {
               </Button>
             </div>
             <p className="mt-4 text-[10px] text-muted-foreground/60">
-              Demo funds. No live payment provider is connected.
+              {mode === "live"
+                ? "Live account. Deposits are processed through M-Pesa; withdrawals are not enabled yet."
+                : "Demo funds. No live payment provider is connected."}
             </p>
           </div>
         </Card>

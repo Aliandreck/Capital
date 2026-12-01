@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { formatKes, kesFromUsd } from "@/lib/currency";
 import { useAccount } from "@/lib/hooks/use-account";
 import { useFlash } from "@/lib/hooks/use-flash";
 import { cn, formatMoney } from "@/lib/utils";
@@ -79,6 +80,9 @@ export function WalletView() {
               )}
             >
               {formatMoney(balance)}
+            </p>
+            <p className="mt-1.5 text-[12px] text-muted-foreground">
+              ≈ {formatKes(kesFromUsd(balance))}
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Button type="button" onClick={() => openWith("deposit")}>
@@ -173,7 +177,11 @@ export function WalletView() {
                       {item.type}
                     </p>
                     <p className="text-[10px] text-muted-foreground">
-                      {item.method} ·{" "}
+                      {item.method}
+                      {item.kesAmount !== undefined
+                        ? ` · ${formatKes(item.kesAmount)}`
+                        : ""}{" "}
+                      ·{" "}
                       {new Intl.DateTimeFormat("en-US", {
                         dateStyle: "medium",
                         timeStyle: "short",

@@ -131,7 +131,7 @@ Live mode supports real M-Pesa STK Push deposits through Safaricom's Daraja API 
 
 ### Flow
 
-1. The deposit modal (live mode, Deposit tab) collects a Kenyan phone number and an amount in KES.
+1. The deposit modal (live mode, Deposit tab) collects a Kenyan phone number and an amount in KES, with a minimum of **$50** (KES 6,450 at the default 129 rate, rounded up so it never credits less than $50).
 2. [`initiateDeposit`](app/actions/mpesa.ts) validates the phone/amount, inserts a pending row into `deposit_intents`, and asks Daraja to send an STK Push.
 3. Safaricom posts the result to `/api/mpesa/callback?token=…` ([`app/api/mpesa/callback/route.ts`](app/api/mpesa/callback/route.ts)).
 4. The callback verifies the token, validates the body shape, checks idempotency, verifies the amount, then calls `finalize_deposit` — a security-definer function that marks the intent completed and credits `profiles.balance` in one transaction.
@@ -149,10 +149,13 @@ Live mode supports real M-Pesa STK Push deposits through Safaricom's Daraja API 
 | `MPESA_CALLBACK_SECRET` | Generate yourself: `openssl rand -hex 32` |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` locally, your HTTPS URL when deployed |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` (server-only) |
+| `NEXT_PUBLIC_USD_KES_RATE` | Fixed USD→KES rate for crediting deposits and dual display (default `129`) |
+
+Customers pay in KES; the wallet balance is USD. Each deposit stores the KES amount for matching and credits `KES / NEXT_PUBLIC_USD_KES_RATE` (rounded to cents) to `profiles.balance`. The wallet and dashboard show the KES equivalent beneath dollar amounts, and each live deposit lists both the KES paid and the USD credited. The rate is fixed at build time — no live FX feed — so accounting stays deterministic.
 
 Put real values in `.env.local` (gitignored). In production, add the same variables under Vercel → Project → Settings → Environment Variables. Never prefix the service-role key with `NEXT_PUBLIC_`.
 
-Run the `deposit_intents` table and `finalize_deposit` function from `supabase/schema.sql` before the first live deposit.
+Run the `deposit_intents` table and `finalize_deposit` function from `supabase/schema.sql` before the first live deposit. The file is idempotent; re-run it after pulling schema changes (it adds `deposit_intents.credit_amount`).
 
 ### Deploying to Vercel
 
@@ -166,6 +169,7 @@ Add these under Vercel → Project → Settings → Environment Variables (Produ
 | `NEXT_PUBLIC_DATA_MODE` | `live` (or `demo`) |
 | `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_ENVIRONMENT`, `MPESA_CALLBACK_SECRET` | As above |
 | `NEXT_PUBLIC_APP_URL` | `https://your-domain` |
+| `NEXT_PUBLIC_USD_KES_RATE` | `129` (or your rate) |
 
 - `NEXT_PUBLIC_APP_URL` can be omitted on Vercel: the callback URL then derives from `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`. Set it explicitly when you use a custom domain.
 - Safaricom must be able to reach the deployment. Disable Vercel **Deployment Protection** for the domain you test — protected deployments answer `401` and callbacks never arrive.

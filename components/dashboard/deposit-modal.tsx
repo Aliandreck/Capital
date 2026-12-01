@@ -24,6 +24,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  MIN_DEPOSIT_USD,
+  formatKes,
+  kesFromUsd,
+  minKesDeposit,
+  usdFromKes,
+} from "@/lib/currency";
 import { useAccount } from "@/lib/hooks/use-account";
 import type { DepositStatusResult } from "@/lib/services/types";
 import { cn, formatMoney } from "@/lib/utils";
@@ -70,17 +77,13 @@ const liveMethods: PaymentMethod[] = [
 
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 60_000;
-const LIVE_MIN_KES = 1;
+const LIVE_MIN_KES = minKesDeposit();
 const LIVE_MAX_KES = 150_000;
 const DEMO_MAX_AMOUNT = 1_000_000;
 
 function isValidPhone(value: string): boolean {
   const digits = value.replace(/[\s\-().+]/g, "");
   return /^(?:254|0)[71]\d{8}$/.test(digits);
-}
-
-function formatKes(value: number): string {
-  return `KES ${Math.round(value).toLocaleString("en-KE")}`;
 }
 
 type DepositModalProps = {
@@ -118,9 +121,9 @@ export function DepositModal({
       setStage("form");
       setError(null);
       setPhoneError(null);
-      setAmount("500");
-      setPhone("");
       const live = defaultTab === "deposit" && mode === "live";
+      setAmount(live ? String(minKesDeposit()) : "500");
+      setPhone("");
       setMethod(live ? "mpesa" : "card");
     }
   }, [open, defaultTab, mode]);
@@ -129,13 +132,15 @@ export function DepositModal({
   const methods = liveDeposit ? liveMethods : demoMethods;
 
   const amountValue = Number.parseFloat(amount);
+  const depositMin = liveDeposit ? LIVE_MIN_KES : MIN_DEPOSIT_USD;
+  const amountCap = liveDeposit ? LIVE_MAX_KES : DEMO_MAX_AMOUNT;
   const validAmount =
     Number.isFinite(amountValue) &&
-    (liveDeposit
-      ? Number.isInteger(amountValue) &&
-        amountValue >= LIVE_MIN_KES &&
-        amountValue <= LIVE_MAX_KES
-      : amountValue > 0 && amountValue <= DEMO_MAX_AMOUNT);
+    (tab === "deposit"
+      ? amountValue >= depositMin &&
+        amountValue <= amountCap &&
+        (!liveDeposit || Number.isInteger(amountValue))
+      : amountValue > 0 && amountValue <= amountCap);
 
   const methodLabel =
     methods.find((item) => item.id === method)?.label ?? "Bank transfer";
@@ -150,7 +155,11 @@ export function DepositModal({
     setStage("form");
     setError(null);
     setPhoneError(null);
-    setMethod(nextTab === "deposit" && mode === "live" ? "mpesa" : "card");
+    const live = nextTab === "deposit" && mode === "live";
+    if (live) {
+      setAmount(String(minKesDeposit()));
+    }
+    setMethod(live ? "mpesa" : "card");
   }
 
   function handleSubmit() {
@@ -158,11 +167,15 @@ export function DepositModal({
     setPhoneError(null);
 
     if (!validAmount) {
-      setError(
-        liveDeposit
-          ? "Enter a whole amount between 1 and 150,000 KES."
-          : "Enter an amount between 1 and 1,000,000.",
-      );
+      if (tab === "deposit") {
+        setError(
+          liveDeposit
+            ? `Enter a whole amount from ${formatKes(LIVE_MIN_KES)} to ${formatKes(LIVE_MAX_KES)}. Minimum deposit is $${MIN_DEPOSIT_USD}.`
+            : `Enter an amount from ${formatMoney(MIN_DEPOSIT_USD)} to ${formatMoney(DEMO_MAX_AMOUNT)}.`,
+        );
+      } else {
+        setError(`Enter an amount up to ${formatMoney(DEMO_MAX_AMOUNT)}.`);
+      }
       return;
     }
     if (liveDeposit && !isValidPhone(phone)) {
@@ -238,7 +251,9 @@ export function DepositModal({
               "Add the MPESA_* and SUPABASE_SERVICE_ROLE_KEY variables to .env.local and restart the server.",
           });
         } else if (result.reason === "INVALID_AMOUNT") {
-          setError("Enter a whole amount between 1 and 150,000 KES.");
+          setError(
+            `Enter a whole amount from ${formatKes(LIVE_MIN_KES)} to ${formatKes(LIVE_MAX_KES)}. Minimum deposit is $${MIN_DEPOSIT_USD}.`,
+          );
         } else if (result.reason === "DARAJA_ERROR") {
           toast.error("M-Pesa request failed", {
             description:
@@ -287,9 +302,9 @@ export function DepositModal({
         setStage("form");
         onOpenChange(false);
         toast.success(`Deposit of ${formatKes(polledAmount)} confirmed`, {
-          description: status.receipt
-            ? `M-Pesa receipt ${status.receipt}.`
-            : undefined,
+          description: `Credited ${formatMoney(usdFromKes(polledAmount))}${
+            status.receipt ? ` · M-Pesa receipt ${status.receipt}` : ""
+          }.`,
         });
         return;
       }
@@ -323,8 +338,8 @@ export function DepositModal({
         <DialogHeader>
           <DialogTitle>Manage funds</DialogTitle>
           <DialogDescription>
-            Balance {formatMoney(balance)} · movements update your account
-            instantly.
+            Balance {formatMoney(balance)} (≈ {formatKes(kesFromUsd(balance))})
+            · movements update your account instantly.
           </DialogDescription>
         </DialogHeader>
 
@@ -367,7 +382,7 @@ export function DepositModal({
               id="fund-amount"
               type="number"
               inputMode="decimal"
-              min="1"
+              min={tab === "deposit" ? String(depositMin) : "1"}
               max={liveDeposit ? "150000" : "1000000"}
               step="1"
               value={amount}
@@ -383,6 +398,21 @@ export function DepositModal({
             {error ? (
               <p id="fund-error" className="text-xs text-loss" role="alert">
                 {error}
+              </p>
+            ) : null}
+            {tab === "deposit" ? (
+              <p className="text-[11px] text-muted-foreground">
+                Minimum deposit{" "}
+                {liveDeposit
+                  ? `${formatKes(LIVE_MIN_KES)} (≈ ${formatMoney(MIN_DEPOSIT_USD)})`
+                  : formatMoney(MIN_DEPOSIT_USD)}
+                .
+              </p>
+            ) : null}
+            {liveDeposit && validAmount ? (
+              <p className="text-[11px] text-muted-foreground">
+                Credits ≈ {formatMoney(usdFromKes(amountValue))} to your USD
+                balance.
               </p>
             ) : null}
           </div>

@@ -1,5 +1,6 @@
 "use server";
 
+import { minKesDeposit, usdFromKes } from "@/lib/currency";
 import { getCallbackUrl, getDaraja } from "@/lib/mpesa/client";
 import { MpesaConfigurationError } from "@/lib/mpesa/errors";
 import type {
@@ -9,7 +10,7 @@ import type {
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
-const MIN_AMOUNT = 1;
+const MIN_AMOUNT = minKesDeposit();
 const MAX_AMOUNT = 150_000;
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -110,6 +111,7 @@ export async function initiateDeposit(input: {
     user_id: user.id,
     invoice_id: invoiceId,
     amount: input.amount,
+    credit_amount: usdFromKes(input.amount),
     phone,
     status: "pending",
   });

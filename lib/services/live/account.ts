@@ -115,12 +115,20 @@ function parseDepositTransaction(value: unknown): Transaction | null {
     return null;
   }
   const id = readString(value.id);
-  const amount = readNumber(value.amount);
+  const kesAmount = readNumber(value.amount);
+  const creditAmount = readNumber(value.credit_amount);
   const createdAt = readTimestamp(value.created_at);
-  if (!id || amount === null || createdAt === null) {
+  if (!id || kesAmount === null || createdAt === null) {
     return null;
   }
-  return { id, type: "deposit", amount, method: "M-Pesa", createdAt };
+  return {
+    id,
+    type: "deposit",
+    amount: creditAmount ?? kesAmount,
+    method: "M-Pesa",
+    createdAt,
+    kesAmount,
+  };
 }
 
 function parseBalance(value: unknown): number {
@@ -291,7 +299,7 @@ class LiveAccountService implements AccountService {
             .order("closed_at", { ascending: false }),
           supabase
             .from("deposit_intents")
-            .select("id, amount, created_at")
+            .select("id, amount, credit_amount, created_at")
             .eq("user_id", user.id)
             .eq("status", "completed")
             .order("created_at", { ascending: false }),

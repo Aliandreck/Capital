@@ -160,6 +160,7 @@ create table if not exists public.deposit_intents (
   invoice_id text unique not null,
   checkout_request_id text,
   amount numeric not null,
+  credit_amount numeric,
   phone text not null,
   status text check (status in ('pending','completed','failed','mismatch')) default 'pending' not null,
   mpesa_receipt text,
@@ -167,6 +168,11 @@ create table if not exists public.deposit_intents (
   created_at timestamptz default now() not null,
   completed_at timestamptz
 );
+
+-- KES is what the customer pays; credit_amount is the USD equivalent that
+-- lands on profiles.balance. Existing databases need this column added.
+alter table public.deposit_intents
+  add column if not exists credit_amount numeric;
 
 create index if not exists deposit_intents_checkout_request_id_idx
   on public.deposit_intents (checkout_request_id);
@@ -232,7 +238,7 @@ begin
    where id = v_intent.id;
 
   update public.profiles
-     set balance = balance + p_amount
+     set balance = balance + coalesce(v_intent.credit_amount, p_amount)
    where id = v_intent.user_id;
 
   return 'completed';

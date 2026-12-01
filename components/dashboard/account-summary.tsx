@@ -15,6 +15,7 @@ import { getInstrument } from "@/lib/mock/markets";
 import { marginRequired, positionPnl } from "@/lib/trading/calc";
 import { LEVERAGE } from "@/lib/trading/types";
 import { useFlash } from "@/lib/hooks/use-flash";
+import { formatKes, kesFromUsd } from "@/lib/currency";
 import { cn, formatMoney, formatSignedPercent } from "@/lib/utils";
 
 function Metric({
@@ -115,6 +116,9 @@ export function AccountSummary() {
             >
               {formatMoney(balance)}
             </button>
+            <p className="mt-1.5 text-[12px] text-muted-foreground">
+              ≈ {formatKes(kesFromUsd(balance))}
+            </p>
             <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               <span
                 className={cn(

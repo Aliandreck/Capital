@@ -26,9 +26,12 @@ export type ClosedPosition = {
 export type Transaction = {
   id: string;
   type: "deposit" | "withdraw";
+  /** Amount credited/debited to the USD balance. */
   amount: number;
   method: string;
   createdAt: number;
+  /** Original KES amount paid, when the funding currency differs. */
+  kesAmount?: number;
 };
 
 export type Favorites = Record<string, boolean>;

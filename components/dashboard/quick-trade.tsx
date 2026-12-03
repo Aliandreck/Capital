@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Zap } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,6 +34,10 @@ import {
   validateProtection,
 } from "@/lib/trading/orders";
 import type { PendingOrderType, TradeSide } from "@/lib/trading/types";
+import {
+  setPendingDraft,
+  usePendingDraft,
+} from "@/lib/trading/pending-draft";
 import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
 const lotPresets = ["0.01", "0.10", "0.50", "1.00"];
@@ -90,6 +94,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const instrument = getInstrument(symbol);
   const { placeOrder, placePendingOrder } = useExecution();
   const leverage = useLeverage();
+  const draft = usePendingDraft();
   const [orderKind, setOrderKind] = useState<OrderKind>("market");
   const [marketSide, setMarketSide] = useState<TradeSide>("buy");
   const [lots, setLots] = useState("0.10");
@@ -101,6 +106,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [oneClick, setOneClick] = useState(false);
   const [enableOpen, setEnableOpen] = useState(false);
+  const previousSymbol = useRef(symbol);
 
   const isPending = orderKind !== "market";
   const pendingType = isPending ? (orderKind as PendingOrderType) : null;
@@ -145,6 +151,73 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
       // Storage is optional; one-click stays off.
     }
   }, []);
+
+  // Keep the chart preview in step with the ticket, and the ticket in step
+  // with prices dragged on the chart.
+  useEffect(() => {
+    if (!pendingType) {
+      setPendingDraft(null);
+    }
+  }, [pendingType]);
+
+  useEffect(() => () => setPendingDraft(null), []);
+
+  useEffect(() => {
+    if (!pendingType) {
+      return;
+    }
+    const price = Number.parseFloat(trigger);
+    if (!Number.isFinite(price) || price <= 0) {
+      setPendingDraft(null);
+      return;
+    }
+    setPendingDraft({
+      symbol,
+      type: pendingType,
+      triggerPrice: price,
+      limitPrice: isStopLimitType(pendingType) ? limitValue : undefined,
+    });
+  }, [pendingType, trigger, limitValue, symbol]);
+
+  useEffect(() => {
+    if (
+      !pendingType ||
+      !draft ||
+      draft.symbol !== symbol ||
+      draft.type !== pendingType
+    ) {
+      return;
+    }
+    const triggerNow = Number.parseFloat(trigger);
+    if (
+      Number.isFinite(draft.triggerPrice) &&
+      Math.abs(draft.triggerPrice - triggerNow) > 1e-9
+    ) {
+      setTrigger(String(draft.triggerPrice));
+    }
+    if (isStopLimitType(pendingType) && draft.limitPrice !== undefined) {
+      const limitNow =
+        limit.trim() === "" ? Number.NaN : Number.parseFloat(limit);
+      if (
+        !Number.isFinite(limitNow) ||
+        Math.abs(draft.limitPrice - limitNow) > 1e-9
+      ) {
+        setLimit(String(draft.limitPrice));
+      }
+    }
+  }, [draft, pendingType, symbol, trigger, limit]);
+
+  useEffect(() => {
+    if (previousSymbol.current === symbol) {
+      return;
+    }
+    previousSymbol.current = symbol;
+    if (pendingType) {
+      const defaults = defaultLevels(pendingType, quote, instrument.precision);
+      setTrigger(defaults.trigger);
+      setLimit(defaults.limit);
+    }
+  }, [symbol, pendingType, quote, instrument.precision]);
 
   const typeLabel = pendingType
     ? pendingOrderLabel(pendingType)
@@ -291,6 +364,10 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
         instrument.precision,
       )}`,
     });
+    setOrderKind("market");
+    setTrigger("");
+    setLimit("");
+    setFormError(null);
   }
 
   function handleMarketButtonClick(nextSide: TradeSide) {
@@ -341,25 +418,6 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
           </CardDescription>
         </div>
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleOneClickToggle}
-            aria-pressed={oneClick}
-            title={
-              oneClick
-                ? "One-click trading on — orders execute on a single tap"
-                : "Enable one-click trading"
-            }
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] transition-colors",
-              oneClick
-                ? "border-primary/50 bg-primary/10 text-brand"
-                : "border-line text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Zap className="h-3 w-3" aria-hidden="true" />
-            1-Click {oneClick ? "On" : "Off"}
-          </button>
           <Badge variant="outline" className="text-[9px]">
             Demo
           </Badge>
@@ -368,6 +426,55 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
 
       <CardContent className="flex flex-1 flex-col">
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {oneClick ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/45 bg-primary/10 px-3 py-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_0_18px_rgba(255,207,1,0.5)]">
+                  <Zap className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-[12px] font-semibold text-brand">
+                    1-click trading active
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Buy now / Sell now fill on a single tap.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleOneClickToggle}
+              >
+                Disable
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleOneClickToggle}
+              className="group flex w-full items-center justify-between gap-3 rounded-lg border border-dashed border-primary/45 bg-primary/[0.05] px-3 py-3 text-left transition-colors hover:border-primary/70 hover:bg-primary/10"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-primary/45 bg-primary/10 text-brand">
+                  <Zap className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-[12px] font-semibold">
+                    Activate 1-click trading
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Tap once to fill — no confirmation window.
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-[10px] font-semibold text-primary-foreground shadow-[0_4px_14px_-4px_rgba(255,207,1,0.7)] transition-transform group-hover:scale-[1.03]">
+                Activate
+              </span>
+            </button>
+          )}
+
           <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-panel-soft px-3 py-2.5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
@@ -483,6 +590,13 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
               </button>
             </div>
           )}
+
+          {pendingType ? (
+            <p className="rounded-md border border-[#A78BFA]/30 bg-[#A78BFA]/5 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
+              Drag the purple preview line on the chart to position this order,
+              then press Place.
+            </p>
+          ) : null}
 
           <div className="space-y-2">
             <Label htmlFor="lot-size">Lot size</Label>
@@ -644,9 +758,11 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
           </Button>
 
           <p className="text-center text-[10px] leading-relaxed text-muted-foreground/60">
-            {oneClick
-              ? "One-click trading · market orders fill on a single tap."
-              : "Demo order ticket — nothing is sent to a broker."}
+            {pendingType
+              ? "Preview first, drag to adjust, then place."
+              : oneClick
+                ? "One-click trading · market orders fill on a single tap."
+                : "Demo order ticket — nothing is sent to a broker."}
           </p>
         </form>
       </CardContent>

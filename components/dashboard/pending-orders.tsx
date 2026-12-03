@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock4, X } from "lucide-react";
+import { Clock4, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -74,12 +74,12 @@ function PendingOrderRow({
         type="button"
         variant="outline"
         size="sm"
-        className="gap-1"
+        className="gap-1 text-loss hover:text-loss"
         onClick={() => onCancel(order)}
-        aria-label={`Cancel ${label} for ${order.symbol}`}
+        aria-label={`Delete ${label} for ${order.symbol}`}
       >
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-        Cancel
+        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        Delete
       </Button>
     </div>
   );
@@ -98,10 +98,10 @@ export function PendingOrders() {
     const result = cancelPendingOrder(order.id);
     setCancelling(null);
     if (!result.ok) {
-      toast.error(result.message ?? "The order could not be cancelled.");
+      toast.error(result.message ?? "The order could not be deleted.");
       return;
     }
-    toast.success(`${pendingOrderLabel(order.type)} cancelled`, {
+    toast.success(`${pendingOrderLabel(order.type)} deleted`, {
       description: `${order.lots.toFixed(2)} ${order.symbol}`,
     });
   }
@@ -151,10 +151,10 @@ export function PendingOrders() {
         }}
         title={
           cancelling
-            ? `Cancel ${pendingOrderLabel(cancelling.type)}?`
-            : "Cancel order?"
+            ? `Delete ${pendingOrderLabel(cancelling.type)}?`
+            : "Delete order?"
         }
-        confirmLabel="Cancel order"
+        confirmLabel="Delete order"
         cancelLabel="Keep order"
         destructive
         onConfirm={handleCancel}

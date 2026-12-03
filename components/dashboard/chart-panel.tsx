@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 import { ChartSkeleton } from "@/components/charts/chart-skeleton";
 import type { ChartLine, ChartLineMeta } from "@/components/charts/price-chart";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { InstrumentIcon } from "@/components/instrument-icon";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -24,6 +26,10 @@ import {
   isStopLimitType,
   pendingOrderLabel,
 } from "@/lib/trading/orders";
+import {
+  updatePendingDraftPrice,
+  usePendingDraft,
+} from "@/lib/trading/pending-draft";
 import { cn, formatPrice, formatSignedPercent } from "@/lib/utils";
 
 const PriceChart = dynamic(
@@ -54,6 +60,11 @@ const LINE_COLORS = {
   limit: "#2DD4BF",
 } as const;
 
+const GHOST_COLORS = {
+  stopLoss: "rgba(239, 68, 68, 0.55)",
+  takeProfit: "rgba(34, 197, 94, 0.55)",
+} as const;
+
 type ChartPanelProps = {
   symbol: string;
   quote: Quote;
@@ -82,11 +93,21 @@ const fieldLabels: Record<string, string> = {
   limitPrice: "Pending limit",
 };
 
+function roundTo(value: number, precision: number): number {
+  return Number(value.toFixed(precision));
+}
+
 export function ChartPanel({ symbol, quote }: ChartPanelProps) {
   const instrument = getInstrument(symbol);
   const { positions, pendingOrders } = useAccount();
-  const { modifyPosition, modifyPendingOrder } = useExecution();
+  const { modifyPosition, modifyPendingOrder, cancelPendingOrder } =
+    useExecution();
+  const draft = usePendingDraft();
   const [timeframeLabel, setTimeframeLabel] = useState<Timeframe["label"]>("1h");
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   const timeframe =
     timeframes.find((item) => item.label === timeframeLabel) ?? timeframes[2];
@@ -115,12 +136,33 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
         color: buy ? LINE_COLORS.buy : LINE_COLORS.sell,
         title: `${buy ? "BUY" : "SELL"} ${lots}`,
       });
+      // Ghost handles let the user create protection by dragging on the chart.
+      const ghostOffset = Math.max(
+        position.openPrice * 0.004,
+        instrument.pipSize * 200,
+      );
       if (position.stopLoss !== undefined) {
         overlays.push({
           key: `pos-${position.id}-sl`,
           price: position.stopLoss,
           color: LINE_COLORS.stopLoss,
           title: `SL ${lots}`,
+          dashed: true,
+          draggable: true,
+          removable: true,
+          meta: { kind: "position", id: position.id, field: "stopLoss" },
+        });
+      } else {
+        overlays.push({
+          key: `pos-${position.id}-sl-ghost`,
+          price: roundTo(
+            buy
+              ? position.openPrice - ghostOffset
+              : position.openPrice + ghostOffset,
+            instrument.precision,
+          ),
+          color: GHOST_COLORS.stopLoss,
+          title: "Set SL · drag",
           dashed: true,
           draggable: true,
           meta: { kind: "position", id: position.id, field: "stopLoss" },
@@ -132,6 +174,22 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           price: position.takeProfit,
           color: LINE_COLORS.takeProfit,
           title: `TP ${lots}`,
+          dashed: true,
+          draggable: true,
+          removable: true,
+          meta: { kind: "position", id: position.id, field: "takeProfit" },
+        });
+      } else {
+        overlays.push({
+          key: `pos-${position.id}-tp-ghost`,
+          price: roundTo(
+            buy
+              ? position.openPrice + ghostOffset
+              : position.openPrice - ghostOffset,
+            instrument.precision,
+          ),
+          color: GHOST_COLORS.takeProfit,
+          title: "Set TP · drag",
           dashed: true,
           draggable: true,
           meta: { kind: "position", id: position.id, field: "takeProfit" },
@@ -151,6 +209,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
         title: label,
         dashed: true,
         draggable: true,
+        removable: true,
         meta: {
           kind: "pending",
           id: order.id,
@@ -165,6 +224,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           title: `${label} limit`,
           dashed: true,
           draggable: true,
+          removable: true,
           meta: {
             kind: "pending",
             id: order.id,
@@ -180,6 +240,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           title: `SL ${order.lots.toFixed(2)}`,
           dashed: true,
           draggable: true,
+          removable: true,
           meta: { kind: "pending", id: order.id, field: "stopLoss" },
         });
       }
@@ -191,15 +252,45 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           title: `TP ${order.lots.toFixed(2)}`,
           dashed: true,
           draggable: true,
+          removable: true,
           meta: { kind: "pending", id: order.id, field: "takeProfit" },
         });
       }
     }
 
+    if (draft && draft.symbol === symbol) {
+      const label = pendingOrderLabel(draft.type);
+      overlays.push({
+        key: "draft-trigger",
+        price: draft.triggerPrice,
+        color: LINE_COLORS.pending,
+        title: `${label} preview`,
+        dashed: true,
+        draggable: true,
+        meta: { kind: "draft", field: "triggerPrice" },
+      });
+      if (isStopLimitType(draft.type) && draft.limitPrice !== undefined) {
+        overlays.push({
+          key: "draft-limit",
+          price: draft.limitPrice,
+          color: LINE_COLORS.limit,
+          title: `${label} limit preview`,
+          dashed: true,
+          draggable: true,
+          meta: { kind: "draft", field: "limitPrice" },
+        });
+      }
+    }
+
     return overlays;
-  }, [positions, pendingOrders, symbol]);
+  }, [positions, pendingOrders, symbol, draft, instrument.pipSize, instrument.precision]);
 
   function handleLineChange(meta: ChartLineMeta, price: number): boolean {
+    if (meta.kind === "draft") {
+      updatePendingDraftPrice(meta.field, price);
+      return true;
+    }
+
     const result =
       meta.kind === "position"
         ? modifyPosition(
@@ -221,6 +312,58 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
     return true;
   }
 
+  function handleLineDelete(meta: ChartLineMeta) {
+    if (meta.kind === "draft") {
+      return;
+    }
+
+    if (meta.kind === "position") {
+      const result = modifyPosition(
+        meta.id,
+        meta.field === "stopLoss" ? { stopLoss: null } : { takeProfit: null },
+      );
+      if (!result.ok) {
+        toast.error(result.message ?? "The level could not be removed.");
+        return;
+      }
+      toast.success(`${fieldLabels[meta.field]} removed`);
+      return;
+    }
+
+    if (meta.field === "stopLoss" || meta.field === "takeProfit") {
+      const result = modifyPendingOrder(
+        meta.id,
+        meta.field === "stopLoss" ? { stopLoss: null } : { takeProfit: null },
+      );
+      if (!result.ok) {
+        toast.error(result.message ?? "The level could not be removed.");
+        return;
+      }
+      toast.success(`${fieldLabels[meta.field]} removed`);
+      return;
+    }
+
+    const order = pendingOrders.find((item) => item.id === meta.id);
+    if (!order) {
+      return;
+    }
+    setPendingDelete({ id: order.id, label: pendingOrderLabel(order.type) });
+  }
+
+  function handleDeletePending() {
+    if (!pendingDelete) {
+      return;
+    }
+    const target = pendingDelete;
+    const result = cancelPendingOrder(target.id);
+    setPendingDelete(null);
+    if (!result.ok) {
+      toast.error(result.message ?? "The order could not be deleted.");
+      return;
+    }
+    toast.success(`${target.label} deleted`);
+  }
+
   const positive = quote.changePct >= 0;
   const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
 
@@ -229,7 +372,14 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
       <CardHeader className="gap-4 pb-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-panel-soft">
+                <InstrumentIcon
+                  symbol={symbol}
+                  category={instrument.category}
+                  size={26}
+                />
+              </span>
               <CardTitle className="text-lg">{symbol}</CardTitle>
               <Badge variant="outline" className="text-[9px]">
                 {instrument.category}
@@ -295,6 +445,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
             intervalSec={timeframe.seconds}
             lines={lines}
             onLineChange={handleLineChange}
+            onLineDelete={handleLineDelete}
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-2 text-[10px] text-muted-foreground/70">
@@ -326,7 +477,9 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
             />
             Limit
           </span>
-          <span className="hidden sm:inline">Drag a line to modify</span>
+          <span className="hidden sm:inline">
+            Drag to modify · double-click to delete
+          </span>
         </div>
         <div className="flex items-center justify-between gap-3 px-2 pt-1 text-[10px] text-muted-foreground/60">
           <span>OHLC · {timeframe.label} candles</span>
@@ -339,6 +492,30 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           </span>
         </div>
       </CardContent>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDelete(null);
+          }
+        }}
+        title={
+          pendingDelete
+            ? `Delete ${pendingDelete.label}?`
+            : "Delete pending order?"
+        }
+        confirmLabel="Delete order"
+        cancelLabel="Keep order"
+        destructive
+        onConfirm={handleDeletePending}
+        description={
+          <span>
+            This removes the order from the chart and the pending orders list.
+            No position is opened.
+          </span>
+        }
+      />
     </Card>
   );
 }

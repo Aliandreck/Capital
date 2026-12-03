@@ -24,7 +24,8 @@ export type ChartLineMeta =
       kind: "pending";
       id: string;
       field: "triggerPrice" | "limitPrice" | "stopLoss" | "takeProfit";
-    };
+    }
+  | { kind: "draft"; field: "triggerPrice" | "limitPrice" };
 
 export type ChartLine = {
   key: string;
@@ -33,6 +34,7 @@ export type ChartLine = {
   title: string;
   dashed?: boolean;
   draggable?: boolean;
+  removable?: boolean;
   meta?: ChartLineMeta;
 };
 
@@ -44,6 +46,8 @@ type PriceChartProps = {
   lines?: ChartLine[];
   /** Return false to snap the dragged line back to its original price. */
   onLineChange?: (meta: ChartLineMeta, price: number) => boolean | void;
+  /** Fired when a removable line is double-clicked. */
+  onLineDelete?: (meta: ChartLineMeta) => void;
 };
 
 type OverlayEntry = {
@@ -61,6 +65,7 @@ export function PriceChart({
   intervalSec,
   lines = [],
   onLineChange,
+  onLineDelete,
 }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -74,6 +79,7 @@ export function PriceChart({
   } | null>(null);
   const precisionRef = useRef(precision);
   const onLineChangeRef = useRef(onLineChange);
+  const onLineDeleteRef = useRef(onLineDelete);
   const candlesRef = useRef(candles);
   const [chartVersion, setChartVersion] = useState(0);
   const { resolvedTheme } = useTheme();
@@ -82,6 +88,7 @@ export function PriceChart({
 
   precisionRef.current = precision;
   onLineChangeRef.current = onLineChange;
+  onLineDeleteRef.current = onLineDelete;
   candlesRef.current = candles;
 
   useEffect(() => {
@@ -283,16 +290,33 @@ export function PriceChart({
       }
     }
 
+    function handleDoubleClick(event: MouseEvent) {
+      const currentSeries = seriesRef.current;
+      if (!currentSeries) {
+        return;
+      }
+      const rect = container!.getBoundingClientRect();
+      const entry = findDraggableAt(event.clientY - rect.top);
+      if (!entry?.line.removable || !entry.line.meta) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onLineDeleteRef.current?.(entry.line.meta);
+    }
+
     container.addEventListener("pointerdown", handlePointerDown, true);
     container.addEventListener("pointermove", handlePointerMove, true);
     container.addEventListener("pointerup", finishDrag, true);
     container.addEventListener("pointercancel", finishDrag, true);
+    container.addEventListener("dblclick", handleDoubleClick, true);
 
     return () => {
       container.removeEventListener("pointerdown", handlePointerDown, true);
       container.removeEventListener("pointermove", handlePointerMove, true);
       container.removeEventListener("pointerup", finishDrag, true);
       container.removeEventListener("pointercancel", finishDrag, true);
+      container.removeEventListener("dblclick", handleDoubleClick, true);
       draggingRef.current = null;
       overlaysRef.current.clear();
       chart.remove();
@@ -430,7 +454,7 @@ export function PriceChart({
       ref={containerRef}
       className="h-full min-h-[280px] w-full"
       role="img"
-      aria-label="Simulated candlestick price chart with draggable order lines"
+      aria-label="Simulated candlestick price chart with draggable order lines. Drag a line to change its price, double-click to delete it."
     />
   );
 }

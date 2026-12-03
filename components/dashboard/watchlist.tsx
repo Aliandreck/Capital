@@ -3,6 +3,7 @@
 import { ArrowDownRight, ArrowUpRight, SearchX, Star } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { InstrumentIcon } from "@/components/instrument-icon";
 import { SpreadBadge } from "@/components/spread-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,13 +103,17 @@ export function Watchlist({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "grid h-8 w-8 shrink-0 place-items-center rounded-lg border font-mono text-[10px] font-semibold",
+                        "grid h-8 w-8 shrink-0 place-items-center rounded-lg border",
                         selected
-                          ? "border-primary/30 bg-primary/10 text-brand"
-                          : "border-line bg-foreground/[0.03] text-foreground/60",
+                          ? "border-primary/30 bg-primary/10"
+                          : "border-line bg-foreground/[0.03]",
                       )}
                     >
-                      {symbol.slice(0, 2)}
+                      <InstrumentIcon
+                        symbol={symbol}
+                        category={instrument.category}
+                        size={20}
+                      />
                     </span>
 
                     <span className="min-w-0 flex-1">

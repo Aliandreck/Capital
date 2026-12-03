@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -80,6 +81,21 @@ function PositionRow({
   const positive = pnl >= 0;
   const pending = Boolean(position.pendingUntil && position.pendingUntil > Date.now());
   const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
+  const { modifyPosition } = useExecution();
+
+  function clearLevel(field: "stopLoss" | "takeProfit") {
+    const result = modifyPosition(
+      position.id,
+      field === "stopLoss" ? { stopLoss: null } : { takeProfit: null },
+    );
+    if (!result.ok) {
+      toast.error(result.message ?? "The level could not be removed.");
+      return;
+    }
+    toast.success(
+      `${field === "stopLoss" ? "Stop loss" : "Take profit"} removed`,
+    );
+  }
 
   return (
     <div
@@ -113,19 +129,31 @@ function PositionRow({
           </p>
           {position.stopLoss !== undefined ||
           position.takeProfit !== undefined ? (
-            <p className="mt-0.5 font-mono text-[10px] tabular-nums">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[10px] tabular-nums">
               {position.stopLoss !== undefined ? (
-                <span className="text-loss">
+                <span className="inline-flex items-center gap-0.5 text-loss">
                   SL {formatPrice(position.stopLoss, instrument.precision)}
+                  <button
+                    type="button"
+                    onClick={() => clearLevel("stopLoss")}
+                    aria-label={`Remove stop loss from ${position.symbol} position`}
+                    className="rounded p-0.5 text-muted-foreground/60 transition-colors hover:bg-foreground/10 hover:text-loss"
+                  >
+                    <X className="h-2.5 w-2.5" aria-hidden="true" />
+                  </button>
                 </span>
               ) : null}
-              {position.stopLoss !== undefined &&
-              position.takeProfit !== undefined ? (
-                <span className="text-muted-foreground/50"> · </span>
-              ) : null}
               {position.takeProfit !== undefined ? (
-                <span className="text-[#22C55E]">
+                <span className="inline-flex items-center gap-0.5 text-[#22C55E]">
                   TP {formatPrice(position.takeProfit, instrument.precision)}
+                  <button
+                    type="button"
+                    onClick={() => clearLevel("takeProfit")}
+                    aria-label={`Remove take profit from ${position.symbol} position`}
+                    className="rounded p-0.5 text-muted-foreground/60 transition-colors hover:bg-foreground/10 hover:text-[#22C55E]"
+                  >
+                    <X className="h-2.5 w-2.5" aria-hidden="true" />
+                  </button>
                 </span>
               ) : null}
             </p>

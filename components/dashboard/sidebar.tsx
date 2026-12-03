@@ -9,6 +9,7 @@ import {
   Menu,
   Receipt,
   Settings,
+  ShieldCheck,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -63,13 +64,25 @@ function AccountChip({ email }: { email: string }) {
   );
 }
 
-function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarNav({
+  onNavigate,
+  isAdmin,
+}: {
+  onNavigate?: () => void;
+  isAdmin: boolean;
+}) {
   const pathname = usePathname();
+  const items: NavItem[] = isAdmin
+    ? [
+        ...navItems,
+        { label: "Admin console", icon: ShieldCheck, href: "/admin" },
+      ]
+    : navItems;
 
   return (
     <nav aria-label="Dashboard" className="space-y-1 px-3">
       <p className="eyebrow px-3 pb-2 pt-1">Workspace</p>
-      {navItems.map((item) => {
+      {items.map((item) => {
         const Icon = item.icon;
         const active =
           item.href === "/dashboard"
@@ -109,9 +122,11 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 
 function SidebarBody({
   email,
+  isAdmin,
   onNavigate,
 }: {
   email: string;
+  isAdmin: boolean;
   onNavigate?: () => void;
 }) {
   const { positions, balance, mode } = useAccount();
@@ -142,7 +157,7 @@ function SidebarBody({
       <AccountChip email={email} />
 
       <div className="no-scrollbar mt-5 flex-1 overflow-y-auto pb-4">
-        <SidebarNav onNavigate={onNavigate} />
+        <SidebarNav onNavigate={onNavigate} isAdmin={isAdmin} />
 
         <div className="mx-3 mt-6">
           <p className="eyebrow px-3 pb-2">Account</p>
@@ -180,15 +195,27 @@ function SidebarBody({
   );
 }
 
-export function Sidebar({ email }: { email: string }) {
+export function Sidebar({
+  email,
+  isAdmin,
+}: {
+  email: string;
+  isAdmin: boolean;
+}) {
   return (
     <aside className="fixed bottom-0 left-0 top-0 z-30 hidden w-64 border-r border-line/70 lg:block">
-      <SidebarBody email={email} />
+      <SidebarBody email={email} isAdmin={isAdmin} />
     </aside>
   );
 }
 
-export function MobileSidebar({ email }: { email: string }) {
+export function MobileSidebar({
+  email,
+  isAdmin,
+}: {
+  email: string;
+  isAdmin: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -208,7 +235,11 @@ export function MobileSidebar({ email }: { email: string }) {
           <SheetTitle>Dashboard navigation</SheetTitle>
           <SheetDescription>Navigate the Xelon Market workspace.</SheetDescription>
         </SheetHeader>
-        <SidebarBody email={email} onNavigate={() => setOpen(false)} />
+        <SidebarBody
+          email={email}
+          isAdmin={isAdmin}
+          onNavigate={() => setOpen(false)}
+        />
       </SheetContent>
     </Sheet>
   );

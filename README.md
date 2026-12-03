@@ -173,6 +173,8 @@ update public.profiles set is_admin = true where email = 'you@example.com';
 
 `/admin/deposits` and `/admin/*` redirect signed-out visitors to `/login` and non-admins to `/dashboard`.
 
+The admin console also has an overview (`/admin`) with pending funding, 30-day approvals, user counts, and total balances, plus a users page (`/admin/users`) for audited balance credits/debits and granting or revoking admin access. Run [`supabase/admin-tools.sql`](supabase/admin-tools.sql) for the `admin_adjust_balance` and `admin_set_user_admin` functions. Admins see an **Admin console** link in the dashboard sidebar.
+
 Put real values in `.env.local` (gitignored). In production, add the same variables under Vercel → Project → Settings → Environment Variables. Never prefix the service-role key with `NEXT_PUBLIC_`.
 
 Run the `deposit_intents` table and `finalize_deposit` function from `supabase/schema.sql` before the first live deposit. The file is idempotent; re-run it after pulling schema changes (it adds `deposit_intents.credit_amount`).

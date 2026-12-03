@@ -38,7 +38,13 @@ function comingSoon() {
   });
 }
 
-export function Topbar({ email }: { email: string }) {
+export function Topbar({
+  email,
+  isAdmin,
+}: {
+  email: string;
+  isAdmin: boolean;
+}) {
   const initial = email.charAt(0).toUpperCase() || "D";
   const router = useRouter();
   const pathname = usePathname();
@@ -80,7 +86,7 @@ export function Topbar({ email }: { email: string }) {
 
   return (
     <div className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line/70 bg-background/85 px-3 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
-      <MobileSidebar email={email} />
+      <MobileSidebar email={email} isAdmin={isAdmin} />
 
       <Link
         href="/"
@@ -178,6 +184,14 @@ export function Topbar({ email }: { email: string }) {
                 Account settings
               </Link>
             </DropdownMenuItem>
+            {isAdmin ? (
+              <DropdownMenuItem asChild>
+                <Link href="/admin">
+                  <ShieldCheck aria-hidden="true" />
+                  Admin console
+                </Link>
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={comingSoon}>
               <ShieldCheck aria-hidden="true" />
               Security &amp; sessions

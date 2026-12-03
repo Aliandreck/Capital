@@ -86,7 +86,7 @@ const LIVE_MAX_KES = 150_000;
 const DEMO_MAX_AMOUNT = 1_000_000;
 const RECEIPT_PATTERN = /^[A-Z0-9]{8,12}$/;
 const TILL_NUMBER = process.env.NEXT_PUBLIC_MPESA_TILL_NUMBER?.trim() ?? "";
-const TILL_ACCOUNT_NAME = "Xelon Market";
+const TILL_ACCOUNT_NAME = "Malihub Enterprises";
 
 function isValidPhone(value: string): boolean {
   const digits = value.replace(/[\s\-().+]/g, "");
@@ -112,7 +112,7 @@ export function DepositModal({
   const [error, setError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("form");
-  const [liveFlow, setLiveFlow] = useState<LiveFlow>("instant");
+  const [liveFlow, setLiveFlow] = useState<LiveFlow>("manual");
   const [receipt, setReceipt] = useState("");
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [manualSubmitting, setManualSubmitting] = useState(false);
@@ -136,7 +136,7 @@ export function DepositModal({
       setStage("form");
       setError(null);
       setPhoneError(null);
-      setLiveFlow("instant");
+      setLiveFlow("manual");
       setReceipt("");
       setReceiptError(null);
       setManualSubmitting(false);
@@ -176,7 +176,7 @@ export function DepositModal({
     setStage("form");
     setError(null);
     setPhoneError(null);
-    setLiveFlow("instant");
+    setLiveFlow("manual");
     setReceipt("");
     setReceiptError(null);
     setSentSummary(null);
@@ -457,8 +457,14 @@ export function DepositModal({
                   id: "instant",
                   label: "Instant STK Push",
                   icon: Smartphone,
+                  soon: true,
                 },
-                { id: "manual", label: "Manual Till Deposit", icon: Store },
+                {
+                  id: "manual",
+                  label: "Manual Till Deposit",
+                  icon: Store,
+                  soon: false,
+                },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -468,22 +474,38 @@ export function DepositModal({
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (item.soon) {
+                      return;
+                    }
                     setLiveFlow(item.id);
                     setError(null);
                     setPhoneError(null);
                     setReceiptError(null);
                   }}
                   aria-pressed={active}
-                  disabled={busy}
+                  disabled={busy || item.soon}
+                  title={
+                    item.soon
+                      ? "Instant STK Push is coming soon"
+                      : undefined
+                  }
                   className={cn(
-                    "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors",
+                    "inline-flex h-10 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors",
                     active
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground",
+                    item.soon && "cursor-not-allowed opacity-55",
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {item.label}
+                  <span className="flex flex-col items-start leading-tight">
+                    {item.label}
+                    {item.soon ? (
+                      <span className="text-[9px] font-normal opacity-80">
+                        Coming soon
+                      </span>
+                    ) : null}
+                  </span>
                 </button>
               );
             })}

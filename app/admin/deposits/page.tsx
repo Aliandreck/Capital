@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
 
 import {
   AdminDepositsView,
   type AdminDepositRow,
 } from "@/components/admin/admin-deposits-view";
-import { getSupabaseEnv } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -30,28 +26,7 @@ type DepositRecord = {
 };
 
 export default async function AdminDepositsPage() {
-  if (!getSupabaseEnv()) {
-    redirect("/dashboard");
-  }
-
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login?next=/admin/deposits");
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profile?.is_admin !== true) {
-    redirect("/dashboard");
-  }
 
   const { data } = await supabase
     .from("manual_deposits")
@@ -90,35 +65,18 @@ export default async function AdminDepositsPage() {
   }));
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to dashboard
-        </Link>
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-xl font-semibold tracking-tight">
+          Manual deposits
+        </h1>
+        <p className="mt-1 text-[12px] text-muted-foreground">
+          Approve till payments only after you find the matching M-Pesa receipt
+          in your statement.
+        </p>
+      </header>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-brand">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              Manual deposits
-            </h1>
-            <p className="text-[12px] text-muted-foreground">
-              Approve till payments only after you find the matching M-Pesa
-              receipt in your statement.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6">
-          <AdminDepositsView rows={rows} />
-        </div>
-      </div>
+      <AdminDepositsView rows={rows} />
     </div>
   );
 }

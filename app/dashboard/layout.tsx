@@ -29,12 +29,20 @@ export default async function DashboardLayout({
 
   const email = user.email ?? "demo@xelonmarket.example";
 
+  // Missing column pre-migration just means "not an admin".
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", user.id)
+    .maybeSingle();
+  const isAdmin = profile?.is_admin === true;
+
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar email={email} />
+      <Sidebar email={email} isAdmin={isAdmin} />
 
       <div className="flex min-h-screen flex-col lg:pl-64">
-        <Topbar email={email} />
+        <Topbar email={email} isAdmin={isAdmin} />
         <main
           id="main"
           className="flex-1 bg-[radial-gradient(ellipse_at_top,rgba(255,207,1,0.045),transparent_55%)] px-4 pb-10 pt-5 sm:px-6 lg:px-8"

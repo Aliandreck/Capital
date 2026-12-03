@@ -22,6 +22,7 @@ const EMPTY_SNAPSHOT: AccountSnapshot = {
   ready: false,
   balance: 0,
   positions: [],
+  pendingOrders: [],
   closedPositions: [],
   transactions: [],
   favorites: {},
@@ -68,7 +69,9 @@ function parsePosition(value: unknown): Position | null {
   if (!id || !symbol || !side || lots === null || openPrice === null || openedAt === null) {
     return null;
   }
-  return { id, symbol, side, lots, openPrice, openedAt };
+  const stopLoss = readNumber(value.stop_loss) ?? undefined;
+  const takeProfit = readNumber(value.take_profit) ?? undefined;
+  return { id, symbol, side, lots, openPrice, openedAt, stopLoss, takeProfit };
 }
 
 function parseClosedPosition(value: unknown): ClosedPosition | null {
@@ -287,7 +290,7 @@ class LiveAccountService implements AccountService {
             .maybeSingle(),
           supabase
             .from("positions")
-            .select("id, symbol, side, lots, open_price, opened_at")
+            .select("*")
             .eq("user_id", user.id)
             .order("opened_at", { ascending: false }),
           supabase
@@ -332,6 +335,7 @@ class LiveAccountService implements AccountService {
         ready: true,
         balance: parseBalance(profileRow),
         positions,
+        pendingOrders: [],
         closedPositions,
         transactions,
         favorites,

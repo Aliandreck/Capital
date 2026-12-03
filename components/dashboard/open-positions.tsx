@@ -111,6 +111,25 @@ function PositionRow({
             Open {formatPrice(position.openPrice, instrument.precision)} · Now{" "}
             {formatPrice(currentPrice, instrument.precision)}
           </p>
+          {position.stopLoss !== undefined ||
+          position.takeProfit !== undefined ? (
+            <p className="mt-0.5 font-mono text-[10px] tabular-nums">
+              {position.stopLoss !== undefined ? (
+                <span className="text-loss">
+                  SL {formatPrice(position.stopLoss, instrument.precision)}
+                </span>
+              ) : null}
+              {position.stopLoss !== undefined &&
+              position.takeProfit !== undefined ? (
+                <span className="text-muted-foreground/50"> · </span>
+              ) : null}
+              {position.takeProfit !== undefined ? (
+                <span className="text-[#22C55E]">
+                  TP {formatPrice(position.takeProfit, instrument.precision)}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
         </div>
       </div>
 

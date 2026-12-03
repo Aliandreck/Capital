@@ -11,6 +11,7 @@ import { AccountSummary } from "./account-summary";
 import { ChartPanel } from "./chart-panel";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { OpenPositions } from "./open-positions";
+import { PendingOrders } from "./pending-orders";
 import { QuickTrade } from "./quick-trade";
 import { Watchlist } from "./watchlist";
 
@@ -65,7 +66,7 @@ export function DashboardView() {
           <p className="mt-1 text-[13px] text-muted-foreground">
             {mode === "live"
               ? "Live prices · trading and payments disabled."
-              : "Demo account · prices update continuously."}
+              : "Demo account · instant execution · drag chart lines to edit stops."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -97,8 +98,9 @@ export function DashboardView() {
             onClearQuery={() => setParams({ q: null })}
           />
         </div>
-        <div className="xl:col-span-5">
+        <div className="space-y-4 xl:col-span-5 xl:space-y-5">
           <OpenPositions />
+          <PendingOrders />
         </div>
       </div>
 

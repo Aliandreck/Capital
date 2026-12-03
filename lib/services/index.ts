@@ -13,10 +13,11 @@ let live: Services | null = null;
 export function createDemoServices(): Services {
   if (!demo) {
     const account = createDemoAccountService();
+    const marketData = createDemoMarketDataService();
     demo = {
       mode: "demo",
-      marketData: createDemoMarketDataService(),
-      execution: createDemoExecutionService(account),
+      marketData,
+      execution: createDemoExecutionService(account, marketData),
       account,
     };
   }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { toast } from "sonner";
 
 import { ChartSkeleton } from "@/components/charts/chart-skeleton";
+import type { ChartLine, ChartLineMeta } from "@/components/charts/price-chart";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -12,10 +14,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useAccount } from "@/lib/hooks/use-account";
+import { useExecution } from "@/lib/hooks/use-execution";
 import { useMarketCandles } from "@/lib/hooks/use-market-data";
-import type { Quote } from "@/lib/services/types";
+import type { ModifyPendingOrderRequest, Quote } from "@/lib/services/types";
 import { getInstrument } from "@/lib/mock/markets";
 import { formatPips, spreadPips } from "@/lib/trading/calc";
+import {
+  isStopLimitType,
+  pendingOrderLabel,
+} from "@/lib/trading/orders";
 import { cn, formatPrice, formatSignedPercent } from "@/lib/utils";
 
 const PriceChart = dynamic(
@@ -37,13 +45,47 @@ const timeframes = [
 
 type Timeframe = (typeof timeframes)[number];
 
+const LINE_COLORS = {
+  buy: "#38BDF8",
+  sell: "#F59E0B",
+  stopLoss: "#EF4444",
+  takeProfit: "#22C55E",
+  pending: "#A78BFA",
+  limit: "#2DD4BF",
+} as const;
+
 type ChartPanelProps = {
   symbol: string;
   quote: Quote;
 };
 
+function pendingPatch(
+  field: "triggerPrice" | "limitPrice" | "stopLoss" | "takeProfit",
+  price: number,
+): ModifyPendingOrderRequest {
+  switch (field) {
+    case "triggerPrice":
+      return { triggerPrice: price };
+    case "limitPrice":
+      return { limitPrice: price };
+    case "stopLoss":
+      return { stopLoss: price };
+    case "takeProfit":
+      return { takeProfit: price };
+  }
+}
+
+const fieldLabels: Record<string, string> = {
+  stopLoss: "Stop loss",
+  takeProfit: "Take profit",
+  triggerPrice: "Pending price",
+  limitPrice: "Pending limit",
+};
+
 export function ChartPanel({ symbol, quote }: ChartPanelProps) {
   const instrument = getInstrument(symbol);
+  const { positions, pendingOrders } = useAccount();
+  const { modifyPosition, modifyPendingOrder } = useExecution();
   const [timeframeLabel, setTimeframeLabel] = useState<Timeframe["label"]>("1h");
 
   const timeframe =
@@ -57,6 +99,127 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
     volatility: timeframe.volatility,
     granularity: timeframe.granularity,
   });
+
+  const lines = useMemo<ChartLine[]>(() => {
+    const overlays: ChartLine[] = [];
+
+    for (const position of positions) {
+      if (position.symbol !== symbol) {
+        continue;
+      }
+      const buy = position.side === "buy";
+      const lots = position.lots.toFixed(2);
+      overlays.push({
+        key: `pos-${position.id}-entry`,
+        price: position.openPrice,
+        color: buy ? LINE_COLORS.buy : LINE_COLORS.sell,
+        title: `${buy ? "BUY" : "SELL"} ${lots}`,
+      });
+      if (position.stopLoss !== undefined) {
+        overlays.push({
+          key: `pos-${position.id}-sl`,
+          price: position.stopLoss,
+          color: LINE_COLORS.stopLoss,
+          title: `SL ${lots}`,
+          dashed: true,
+          draggable: true,
+          meta: { kind: "position", id: position.id, field: "stopLoss" },
+        });
+      }
+      if (position.takeProfit !== undefined) {
+        overlays.push({
+          key: `pos-${position.id}-tp`,
+          price: position.takeProfit,
+          color: LINE_COLORS.takeProfit,
+          title: `TP ${lots}`,
+          dashed: true,
+          draggable: true,
+          meta: { kind: "position", id: position.id, field: "takeProfit" },
+        });
+      }
+    }
+
+    for (const order of pendingOrders) {
+      if (order.symbol !== symbol) {
+        continue;
+      }
+      const label = pendingOrderLabel(order.type);
+      overlays.push({
+        key: `ord-${order.id}-trigger`,
+        price: order.triggerPrice,
+        color: LINE_COLORS.pending,
+        title: label,
+        dashed: true,
+        draggable: true,
+        meta: {
+          kind: "pending",
+          id: order.id,
+          field: "triggerPrice",
+        },
+      });
+      if (isStopLimitType(order.type) && order.limitPrice !== undefined) {
+        overlays.push({
+          key: `ord-${order.id}-limit`,
+          price: order.limitPrice,
+          color: LINE_COLORS.limit,
+          title: `${label} limit`,
+          dashed: true,
+          draggable: true,
+          meta: {
+            kind: "pending",
+            id: order.id,
+            field: "limitPrice",
+          },
+        });
+      }
+      if (order.stopLoss !== undefined) {
+        overlays.push({
+          key: `ord-${order.id}-sl`,
+          price: order.stopLoss,
+          color: LINE_COLORS.stopLoss,
+          title: `SL ${order.lots.toFixed(2)}`,
+          dashed: true,
+          draggable: true,
+          meta: { kind: "pending", id: order.id, field: "stopLoss" },
+        });
+      }
+      if (order.takeProfit !== undefined) {
+        overlays.push({
+          key: `ord-${order.id}-tp`,
+          price: order.takeProfit,
+          color: LINE_COLORS.takeProfit,
+          title: `TP ${order.lots.toFixed(2)}`,
+          dashed: true,
+          draggable: true,
+          meta: { kind: "pending", id: order.id, field: "takeProfit" },
+        });
+      }
+    }
+
+    return overlays;
+  }, [positions, pendingOrders, symbol]);
+
+  function handleLineChange(meta: ChartLineMeta, price: number): boolean {
+    const result =
+      meta.kind === "position"
+        ? modifyPosition(
+            meta.id,
+            meta.field === "stopLoss"
+              ? { stopLoss: price }
+              : { takeProfit: price },
+          )
+        : modifyPendingOrder(meta.id, pendingPatch(meta.field, price));
+
+    if (!result.ok) {
+      toast.error(result.message ?? "The level could not be updated.");
+      return false;
+    }
+
+    toast.success(`${fieldLabels[meta.field]} updated`, {
+      description: formatPrice(price, instrument.precision),
+    });
+    return true;
+  }
 
   const positive = quote.changePct >= 0;
   const ChangeIcon = positive ? ArrowUpRight : ArrowDownRight;
@@ -130,12 +293,43 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
             livePrice={quote.bid}
             precision={instrument.precision}
             intervalSec={timeframe.seconds}
+            lines={lines}
+            onLineChange={handleLineChange}
           />
         </div>
-        <div className="flex items-center justify-between gap-3 px-2 pt-2 text-[10px] text-muted-foreground/60">
-          <span>
-            OHLC · {timeframe.label} candles
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-2 text-[10px] text-muted-foreground/70">
+          <span className="inline-flex items-center gap-1">
+            <span
+              className="h-0.5 w-3 rounded-full"
+              style={{ backgroundColor: LINE_COLORS.stopLoss }}
+            />
+            Stop loss
           </span>
+          <span className="inline-flex items-center gap-1">
+            <span
+              className="h-0.5 w-3 rounded-full"
+              style={{ backgroundColor: LINE_COLORS.takeProfit }}
+            />
+            Take profit
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span
+              className="h-0.5 w-3 rounded-full"
+              style={{ backgroundColor: LINE_COLORS.pending }}
+            />
+            Pending order
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span
+              className="h-0.5 w-3 rounded-full"
+              style={{ backgroundColor: LINE_COLORS.limit }}
+            />
+            Limit
+          </span>
+          <span className="hidden sm:inline">Drag a line to modify</span>
+        </div>
+        <div className="flex items-center justify-between gap-3 px-2 pt-1 text-[10px] text-muted-foreground/60">
+          <span>OHLC · {timeframe.label} candles</span>
           <span className="hidden sm:inline">
             {candles.loading
               ? "Loading candles…"

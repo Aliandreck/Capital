@@ -98,9 +98,16 @@ create table if not exists public.positions (
   side text not null check (side in ('buy', 'sell')),
   lots numeric(12, 4) not null check (lots > 0),
   open_price numeric(18, 6) not null,
+  stop_loss numeric(18, 6),
+  take_profit numeric(18, 6),
   opened_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+alter table public.positions
+  add column if not exists stop_loss numeric(18, 6);
+alter table public.positions
+  add column if not exists take_profit numeric(18, 6);
 
 create index if not exists positions_user_id_opened_at_idx
   on public.positions (user_id, opened_at desc);

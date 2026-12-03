@@ -1,6 +1,9 @@
 import type {
+  CloseReason,
   ClosedPosition,
   Favorites,
+  PendingOrder,
+  PendingOrderType,
   Position,
   TradeSide,
   Transaction,
@@ -47,19 +50,60 @@ export type PlaceOrderRequest = {
   side: TradeSide;
   lots: number;
   price: number;
+  stopLoss?: number;
+  takeProfit?: number;
+};
+
+export type PlacePendingOrderRequest = {
+  symbol: string;
+  type: PendingOrderType;
+  lots: number;
+  triggerPrice: number;
+  limitPrice?: number;
+  stopLoss?: number;
+  takeProfit?: number;
+};
+
+export type ModifyPositionRequest = {
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+};
+
+export type ModifyPendingOrderRequest = {
+  triggerPrice?: number;
+  limitPrice?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
 };
 
 export type TradeFailureReason =
   | "POSITION_NOT_FOUND"
+  | "PENDING_ORDER_NOT_FOUND"
+  | "INVALID_PRICE"
   | "LIVE_EXECUTION_NOT_ENABLED";
+
+export type TradeFailure = {
+  ok: false;
+  reason: TradeFailureReason;
+  /** Human-readable explanation suitable for a toast. */
+  message?: string;
+};
 
 export type PlaceOrderResult =
   | { ok: true; position: Position }
-  | { ok: false; reason: TradeFailureReason };
+  | TradeFailure;
+
+export type PendingOrderResult =
+  | { ok: true; order: PendingOrder }
+  | TradeFailure;
+
+export type PositionResult = { ok: true; position: Position } | TradeFailure;
+
+export type CancelPendingOrderResult = { ok: true } | TradeFailure;
 
 export type ClosePositionResult =
   | { ok: true; position: ClosedPosition; realizedPnl: number }
-  | { ok: false; reason: TradeFailureReason };
+  | TradeFailure;
 
 export type PaymentFailureReason =
   | "PAYMENTS_NOT_ENABLED"
@@ -121,6 +165,7 @@ export type AccountSnapshot = {
   ready: boolean;
   balance: number;
   positions: Position[];
+  pendingOrders: PendingOrder[];
   closedPositions: ClosedPosition[];
   transactions: Transaction[];
   favorites: Favorites;
@@ -143,7 +188,18 @@ export interface MarketDataService {
 export interface ExecutionService {
   readonly mode: DataMode;
   placeOrder(request: PlaceOrderRequest): PlaceOrderResult;
-  closePosition(id: string, price: number): ClosePositionResult;
+  placePendingOrder(request: PlacePendingOrderRequest): PendingOrderResult;
+  modifyPosition(id: string, request: ModifyPositionRequest): PositionResult;
+  modifyPendingOrder(
+    id: string,
+    request: ModifyPendingOrderRequest,
+  ): PendingOrderResult;
+  cancelPendingOrder(id: string): CancelPendingOrderResult;
+  closePosition(
+    id: string,
+    price: number,
+    reason?: CloseReason,
+  ): ClosePositionResult;
 }
 
 export interface AccountService {

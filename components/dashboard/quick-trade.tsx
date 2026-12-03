@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,37 +24,112 @@ import {
 } from "@/lib/hooks/use-leverage";
 import type { Quote } from "@/lib/services/types";
 import { getInstrument } from "@/lib/mock/markets";
+import { marginRequired, pipValuePerLot } from "@/lib/trading/calc";
 import {
-  marginRequired,
-  pipValuePerLot,
-} from "@/lib/trading/calc";
-import type { TradeSide } from "@/lib/trading/types";
+  PENDING_ORDER_TYPES,
+  isStopLimitType,
+  pendingOrderLabel,
+  pendingOrderSide,
+  validatePendingOrder,
+  validateProtection,
+} from "@/lib/trading/orders";
+import type { PendingOrderType, TradeSide } from "@/lib/trading/types";
 import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
 const lotPresets = ["0.01", "0.10", "0.50", "1.00"];
+
+const ONE_CLICK_KEY = "capitalt.one-click-trading";
+
+type OrderKind = "market" | PendingOrderType;
 
 type QuickTradeProps = {
   symbol: string;
   quote: Quote;
 };
 
+function parseLevel(value: string): number | undefined {
+  if (value.trim() === "") {
+    return undefined;
+  }
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function defaultLevels(
+  type: PendingOrderType,
+  quote: Quote,
+  precision: number,
+): { trigger: string; limit: string } {
+  const tick = Math.pow(10, -precision);
+  const offset = Math.max(quote.ask * 0.0015, tick * 10);
+  const round = (value: number) => Number(value.toFixed(precision)).toString();
+
+  switch (type) {
+    case "buy_limit":
+      return { trigger: round(quote.bid - offset), limit: "" };
+    case "sell_limit":
+      return { trigger: round(quote.ask + offset), limit: "" };
+    case "buy_stop":
+      return { trigger: round(quote.ask + offset), limit: "" };
+    case "sell_stop":
+      return { trigger: round(quote.bid - offset), limit: "" };
+    case "buy_stop_limit":
+      return {
+        trigger: round(quote.ask + offset),
+        limit: round(quote.ask),
+      };
+    case "sell_stop_limit":
+      return {
+        trigger: round(quote.bid - offset),
+        limit: round(quote.bid),
+      };
+  }
+}
+
 export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const instrument = getInstrument(symbol);
-  const { placeOrder } = useExecution();
+  const { placeOrder, placePendingOrder } = useExecution();
   const leverage = useLeverage();
-  const [side, setSide] = useState<TradeSide>("buy");
+  const [orderKind, setOrderKind] = useState<OrderKind>("market");
+  const [marketSide, setMarketSide] = useState<TradeSide>("buy");
   const [lots, setLots] = useState("0.10");
   const [stopLoss, setStopLoss] = useState("");
   const [takeProfit, setTakeProfit] = useState("");
-  const [lotError, setLotError] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState("");
+  const [limit, setLimit] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [oneClick, setOneClick] = useState(false);
+  const [enableOpen, setEnableOpen] = useState(false);
+
+  const isPending = orderKind !== "market";
+  const pendingType = isPending ? (orderKind as PendingOrderType) : null;
+  const side: TradeSide = pendingType
+    ? pendingOrderSide(pendingType)
+    : marketSide;
 
   const lotsValue = Number.parseFloat(lots);
   const validLots = Number.isFinite(lotsValue) && lotsValue > 0;
   const price = side === "buy" ? quote.ask : quote.bid;
-  const exposure = validLots ? lotsValue * instrument.contractSize * price : 0;
+  const triggerValue = Number.parseFloat(trigger);
+  const limitValue = parseLevel(limit);
+  const entryPrice = pendingType
+    ? isStopLimitType(pendingType)
+      ? limitValue ?? triggerValue
+      : triggerValue
+    : price;
+  const exposure = validLots
+    ? lotsValue *
+      instrument.contractSize *
+      (pendingType ? entryPrice || price : price)
+    : 0;
   const margin = validLots
-    ? marginRequired(instrument, lotsValue, price, leverage)
+    ? marginRequired(
+        instrument,
+        lotsValue,
+        pendingType ? entryPrice || price : price,
+        leverage,
+      )
     : 0;
   const pipValue = pipValuePerLot(instrument);
 
@@ -62,58 +138,232 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
     [pipValue, lotsValue, validLots],
   );
 
+  useEffect(() => {
+    try {
+      setOneClick(window.localStorage.getItem(ONE_CLICK_KEY) === "1");
+    } catch {
+      // Storage is optional; one-click stays off.
+    }
+  }, []);
+
+  const typeLabel = pendingType
+    ? pendingOrderLabel(pendingType)
+    : marketSide === "buy"
+      ? "Buy"
+      : "Sell";
+
+  function persistOneClick(next: boolean) {
+    setOneClick(next);
+    try {
+      window.localStorage.setItem(ONE_CLICK_KEY, next ? "1" : "0");
+    } catch {
+      // In-memory choice still applies for this session.
+    }
+  }
+
+  function handleOneClickToggle() {
+    if (oneClick) {
+      persistOneClick(false);
+      toast.info("One-click trading off");
+      return;
+    }
+    setEnableOpen(true);
+  }
+
+  function handleKindChange(value: OrderKind) {
+    setOrderKind(value);
+    setFormError(null);
+    if (value === "market") {
+      setTrigger("");
+      setLimit("");
+      return;
+    }
+    const defaults = defaultLevels(value, quote, instrument.precision);
+    setTrigger(defaults.trigger);
+    setLimit(defaults.limit);
+  }
+
+  /**
+   * Validates the ticket for the given side and returns the SL/TP levels.
+   * Sets the inline form error and returns null when invalid.
+   */
+  function validatedLevels(orderSide: TradeSide): {
+    stopLoss?: number;
+    takeProfit?: number;
+  } | null {
+    if (!Number.isFinite(lotsValue) || lotsValue <= 0) {
+      setFormError("Enter a lot size greater than 0.");
+      return null;
+    }
+    if (lotsValue > 50) {
+      setFormError("Maximum 50 lots.");
+      return null;
+    }
+
+    const stopLossValue = parseLevel(stopLoss);
+    const takeProfitValue = parseLevel(takeProfit);
+
+    if (pendingType) {
+      const priceError = validatePendingOrder(
+        pendingType,
+        triggerValue,
+        isStopLimitType(pendingType) ? limitValue ?? null : null,
+        quote,
+      );
+      if (priceError) {
+        setFormError(priceError);
+        return null;
+      }
+    }
+
+    const protectionError = validateProtection(
+      orderSide,
+      pendingType ? entryPrice || price : orderSide === "buy" ? quote.ask : quote.bid,
+      stopLossValue ?? null,
+      takeProfitValue ?? null,
+    );
+    if (protectionError) {
+      setFormError(protectionError);
+      return null;
+    }
+
+    setFormError(null);
+    return { stopLoss: stopLossValue, takeProfit: takeProfitValue };
+  }
+
+  function executeMarket(orderSide: TradeSide) {
+    const levels = validatedLevels(orderSide);
+    if (!levels) {
+      return;
+    }
+    const execPrice = orderSide === "buy" ? quote.ask : quote.bid;
+    const result = placeOrder({
+      symbol,
+      side: orderSide,
+      lots: lotsValue,
+      price: execPrice,
+      ...levels,
+    });
+
+    if (!result.ok) {
+      toast.error(
+        result.message ??
+          (result.reason === "LIVE_EXECUTION_NOT_ENABLED"
+            ? "Live execution is not yet available."
+            : "Order could not be placed."),
+      );
+      return;
+    }
+
+    toast.success(
+      `${orderSide === "buy" ? "Buy" : "Sell"} ${lotsValue.toFixed(2)} ${symbol} opened @ ${formatPrice(execPrice, instrument.precision)}`,
+      {
+        description: `Margin ${formatMoney(margin)} · pip value ${formatMoney(pipValue * lotsValue)}`,
+      },
+    );
+  }
+
+  function executePending() {
+    if (!pendingType) {
+      return;
+    }
+    const levels = validatedLevels(pendingOrderSide(pendingType));
+    if (!levels) {
+      return;
+    }
+    const result = placePendingOrder({
+      symbol,
+      type: pendingType,
+      lots: lotsValue,
+      triggerPrice: triggerValue,
+      limitPrice: isStopLimitType(pendingType) ? limitValue : undefined,
+      ...levels,
+    });
+
+    if (!result.ok) {
+      toast.error(result.message ?? "Order could not be placed.");
+      return;
+    }
+
+    toast.success(`${pendingOrderLabel(pendingType)} placed`, {
+      description: `${lotsValue.toFixed(2)} ${symbol} at ${formatPrice(
+        triggerValue,
+        instrument.precision,
+      )}`,
+    });
+  }
+
+  function handleMarketButtonClick(nextSide: TradeSide) {
+    setMarketSide(nextSide);
+    if (oneClick && !pendingType) {
+      executeMarket(nextSide);
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!Number.isFinite(lotsValue) || lotsValue <= 0) {
-      setLotError("Enter a lot size greater than 0.");
+    if (pendingType) {
+      if (!validatedLevels(side)) {
+        return;
+      }
+      setConfirmOpen(true);
       return;
     }
-    if (lotsValue > 50) {
-      setLotError("Maximum 50 lots.");
+
+    if (oneClick) {
+      executeMarket(side);
       return;
     }
-    setLotError(null);
+
+    if (!validatedLevels(side)) {
+      return;
+    }
     setConfirmOpen(true);
   }
 
   function handleConfirm() {
-    const result = placeOrder({
-      symbol,
-      side,
-      lots: lotsValue,
-      price,
-    });
     setConfirmOpen(false);
-    if (!result.ok) {
-      toast.error(
-        result.reason === "LIVE_EXECUTION_NOT_ENABLED"
-          ? "Live execution is not yet available."
-          : "Order could not be placed.",
-      );
+    if (pendingType) {
+      executePending();
       return;
     }
-    const position = result.position;
-    toast.success(
-      `${side === "buy" ? "Buy" : "Sell"} ${position.lots.toFixed(2)} ${symbol} opened @ ${formatPrice(position.openPrice, instrument.precision)}`,
-      {
-        description: `Margin ${formatMoney(margin)} · pip value ${formatMoney(pipValue * position.lots)}`,
-      },
-    );
+    executeMarket(side);
   }
 
   return (
     <Card id="quick-trade" className="flex h-full flex-col scroll-mt-24">
       <CardHeader className="flex-row items-start justify-between space-y-0 pb-4">
         <div className="space-y-1">
-          <CardTitle>Quick trade</CardTitle>
+          <CardTitle>Order ticket</CardTitle>
           <CardDescription className="text-xs">
-            Market order · {symbol}
+            {isPending ? `${typeLabel} · ${symbol}` : `Market order · ${symbol}`}
           </CardDescription>
         </div>
-        <Badge variant="outline" className="text-[9px]">
-          Demo
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleOneClickToggle}
+            aria-pressed={oneClick}
+            title={
+              oneClick
+                ? "One-click trading on — orders execute on a single tap"
+                : "Enable one-click trading"
+            }
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] transition-colors",
+              oneClick
+                ? "border-primary/50 bg-primary/10 text-brand"
+                : "border-line text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Zap className="h-3 w-3" aria-hidden="true" />
+            1-Click {oneClick ? "On" : "Off"}
+          </button>
+          <Badge variant="outline" className="text-[9px]">
+            Demo
+          </Badge>
+        </div>
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col">
@@ -136,38 +386,103 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
             </div>
           </div>
 
-          <div
-            className="grid grid-cols-2 gap-2"
-            role="group"
-            aria-label="Order side"
-          >
-            <button
-              type="button"
-              onClick={() => setSide("buy")}
-              aria-pressed={side === "buy"}
-              className={cn(
-                "h-10 rounded-lg border text-[13px] font-semibold transition-colors",
-                side === "buy"
-                  ? "border-primary bg-primary text-primary-foreground shadow-[0_4px_16px_-6px_rgba(255,207,1,0.6)]"
-                  : "border-line text-muted-foreground hover:border-line/80 hover:text-foreground",
-              )}
+          <div className="space-y-2">
+            <Label htmlFor="order-type">Order type</Label>
+            <select
+              id="order-type"
+              value={orderKind}
+              onChange={(event) =>
+                handleKindChange(event.target.value as OrderKind)
+              }
+              className="h-10 w-full cursor-pointer rounded-lg border border-input bg-panel px-3 text-[13px] text-foreground outline-none transition-colors focus:border-primary/60 focus:ring-2 focus:ring-ring"
             >
-              Buy / Long
-            </button>
-            <button
-              type="button"
-              onClick={() => setSide("sell")}
-              aria-pressed={side === "sell"}
-              className={cn(
-                "h-10 rounded-lg border text-[13px] font-semibold transition-colors",
-                side === "sell"
-                  ? "border-loss bg-loss text-background shadow-[0_4px_16px_-6px_rgba(255,90,90,0.55)]"
-                  : "border-line text-muted-foreground hover:border-line/80 hover:text-foreground",
-              )}
-            >
-              Sell / Short
-            </button>
+              <option value="market">Market execution</option>
+              {PENDING_ORDER_TYPES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
+
+          {pendingType ? (
+            <div
+              className="grid gap-2"
+              style={{
+                gridTemplateColumns: isStopLimitType(pendingType)
+                  ? "1fr 1fr"
+                  : "1fr",
+              }}
+            >
+              <div className="space-y-2">
+                <Label htmlFor="trigger-price" className="text-xs">
+                  {pendingType.includes("stop") ? "Stop price" : "Limit price"}
+                </Label>
+                <Input
+                  id="trigger-price"
+                  name="trigger-price"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  value={trigger}
+                  onChange={(event) => setTrigger(event.target.value)}
+                  className="font-mono text-xs tabular-nums"
+                />
+              </div>
+              {isStopLimitType(pendingType) ? (
+                <div className="space-y-2">
+                  <Label htmlFor="limit-price" className="text-xs">
+                    Limit price
+                  </Label>
+                  <Input
+                    id="limit-price"
+                    name="limit-price"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={limit}
+                    onChange={(event) => setLimit(event.target.value)}
+                    className="font-mono text-xs tabular-nums"
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="group"
+              aria-label="Order side"
+            >
+              <button
+                type="button"
+                onClick={() => handleMarketButtonClick("buy")}
+                aria-pressed={marketSide === "buy"}
+                className={cn(
+                  "h-10 rounded-lg border text-[13px] font-semibold transition-colors",
+                  marketSide === "buy"
+                    ? "border-primary bg-primary text-primary-foreground shadow-[0_4px_16px_-6px_rgba(255,207,1,0.6)]"
+                    : "border-line text-muted-foreground hover:border-line/80 hover:text-foreground",
+                )}
+              >
+                {oneClick ? "Buy now" : "Buy / Long"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMarketButtonClick("sell")}
+                aria-pressed={marketSide === "sell"}
+                className={cn(
+                  "h-10 rounded-lg border text-[13px] font-semibold transition-colors",
+                  marketSide === "sell"
+                    ? "border-loss bg-loss text-background shadow-[0_4px_16px_-6px_rgba(255,90,90,0.55)]"
+                    : "border-line text-muted-foreground hover:border-line/80 hover:text-foreground",
+                )}
+              >
+                {oneClick ? "Sell now" : "Sell / Short"}
+              </button>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="lot-size">Lot size</Label>
@@ -182,12 +497,12 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
                 value={lots}
                 onChange={(event) => {
                   setLots(event.target.value);
-                  if (lotError) {
-                    setLotError(null);
+                  if (formError) {
+                    setFormError(null);
                   }
                 }}
-                aria-invalid={Boolean(lotError)}
-                aria-describedby={lotError ? "lot-error" : undefined}
+                aria-invalid={Boolean(formError)}
+                aria-describedby={formError ? "ticket-error" : undefined}
                 className="pr-14 font-mono tabular-nums"
               />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
@@ -201,7 +516,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
                   type="button"
                   onClick={() => {
                     setLots(preset);
-                    setLotError(null);
+                    setFormError(null);
                   }}
                   className={cn(
                     "rounded-md border px-2 py-1 font-mono text-[10px] transition-colors",
@@ -214,11 +529,6 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
                 </button>
               ))}
             </div>
-            {lotError ? (
-              <p id="lot-error" className="text-xs text-loss" role="alert">
-                {lotError}
-              </p>
-            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -279,6 +589,18 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
           </div>
 
           <dl className="space-y-1.5 rounded-lg border border-line/80 bg-panel-soft/60 p-3 text-[11px]">
+            {pendingType ? (
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">
+                  {isStopLimitType(pendingType) ? "Stop / limit" : "Entry"}
+                </dt>
+                <dd className="font-mono tabular-nums text-foreground/90">
+                  {isStopLimitType(pendingType)
+                    ? `${trigger || "—"} / ${limit || "—"}`
+                    : trigger || "—"}
+                </dd>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Est. notional</dt>
               <dd className="font-mono tabular-nums text-foreground/90">
@@ -301,17 +623,30 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
             </div>
           </dl>
 
+          {formError ? (
+            <p id="ticket-error" className="text-xs text-loss" role="alert">
+              {formError}
+            </p>
+          ) : null}
+
           <Button
             type="submit"
             variant={side === "buy" ? "default" : "destructive"}
             className="h-10 w-full"
           >
-            {side === "buy" ? "Buy" : "Sell"} {validLots ? lotsValue.toFixed(2) : "0.00"}{" "}
-            {symbol}
+            {pendingType
+              ? `Place ${typeLabel}`
+              : oneClick
+                ? `${side === "buy" ? "Buy" : "Sell"} now · ${validLots ? lotsValue.toFixed(2) : "0.00"} ${symbol}`
+                : `${side === "buy" ? "Buy" : "Sell"} ${
+                    validLots ? lotsValue.toFixed(2) : "0.00"
+                  } ${symbol}`}
           </Button>
 
           <p className="text-center text-[10px] leading-relaxed text-muted-foreground/60">
-            Demo order ticket — nothing is sent to a broker.
+            {oneClick
+              ? "One-click trading · market orders fill on a single tap."
+              : "Demo order ticket — nothing is sent to a broker."}
           </p>
         </form>
       </CardContent>
@@ -319,47 +654,106 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={`Confirm ${side.toUpperCase()} order`}
-        confirmLabel={`${side === "buy" ? "Buy" : "Sell"} ${lotsValue.toFixed(2)} ${symbol}`}
+        title={
+          pendingType
+            ? `Confirm ${typeLabel}`
+            : `Confirm ${side.toUpperCase()} order`
+        }
+        confirmLabel={
+          pendingType
+            ? `Place ${typeLabel}`
+            : `${side === "buy" ? "Buy" : "Sell"} ${lotsValue.toFixed(2)} ${symbol}`
+        }
         destructive={side === "sell"}
         onConfirm={handleConfirm}
         description={
-          <dl className="mt-2 space-y-2 rounded-lg border border-line bg-panel-soft p-3 text-[12px]">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Symbol</dt>
-              <dd className="font-mono font-medium">{symbol}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Side</dt>
-              <dd className={side === "buy" ? "text-brand" : "text-loss"}>
-                {side === "buy" ? "Buy / Long" : "Sell / Short"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Lot size</dt>
-              <dd className="font-mono">{lotsValue.toFixed(2)}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Price</dt>
-              <dd className="font-mono">
-                {formatPrice(price, instrument.precision)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Pip value</dt>
-              <dd className="font-mono">
-                {formatMoney(validLots ? pipValue * lotsValue : pipValue)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Est. margin</dt>
-              <dd className="font-mono">{formatMoney(margin)}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">P/L on +20 pips</dt>
-              <dd className="font-mono text-brand">{formatMoney(potential)}</dd>
-            </div>
-          </dl>
+          <div className="mt-2">
+            <dl className="space-y-2 rounded-lg border border-line bg-panel-soft p-3 text-[12px]">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Symbol</dt>
+                <dd className="font-mono font-medium">{symbol}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Type</dt>
+                <dd className={side === "buy" ? "text-brand" : "text-loss"}>
+                  {pendingType
+                    ? typeLabel
+                    : side === "buy"
+                      ? "Buy / Long"
+                      : "Sell / Short"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Lot size</dt>
+                <dd className="font-mono">{lotsValue.toFixed(2)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">
+                  {pendingType ? "Trigger" : "Price"}
+                </dt>
+                <dd className="font-mono">
+                  {formatPrice(
+                    pendingType ? triggerValue : price,
+                    instrument.precision,
+                  )}
+                </dd>
+              </div>
+              {pendingType && isStopLimitType(pendingType) ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Limit</dt>
+                  <dd className="font-mono">
+                    {limitValue
+                      ? formatPrice(limitValue, instrument.precision)
+                      : "—"}
+                  </dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Pip value</dt>
+                <dd className="font-mono">
+                  {formatMoney(validLots ? pipValue * lotsValue : pipValue)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Est. margin</dt>
+                <dd className="font-mono">{formatMoney(margin)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">P/L on +20 pips</dt>
+                <dd className="font-mono text-brand">
+                  {formatMoney(potential)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        }
+      />
+
+      <ConfirmDialog
+        open={enableOpen}
+        onOpenChange={setEnableOpen}
+        title="Enable one-click trading?"
+        confirmLabel="Enable one-click"
+        onConfirm={() => {
+          setEnableOpen(false);
+          persistOneClick(true);
+          toast.success("One-click trading on", {
+            description: "Market orders will fill instantly on a single tap.",
+          });
+        }}
+        description={
+          <div className="mt-2 space-y-2 text-[12px] leading-relaxed">
+            <p>
+              Market orders will execute immediately at the current price with
+              no confirmation step — just like MT5. Pending orders still open a
+              confirmation window.
+            </p>
+            <p className="text-muted-foreground">
+              Leveraged trading is high risk. You can lose more than your
+              deposit. This warning is shown once — after that, market orders
+              execute on a single tap.
+            </p>
+          </div>
         }
       />
     </Card>

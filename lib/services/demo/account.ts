@@ -1,7 +1,9 @@
 import {
   INITIAL_BALANCE,
+  type CloseReason,
   type ClosedPosition,
   type Favorites,
+  type PendingOrder,
   type Position,
   type TradeSide,
   type Transaction,
@@ -16,6 +18,7 @@ import type {
 
 const BALANCE_KEY = "capitalt.balance";
 const POSITIONS_KEY = "capitalt.positions";
+const PENDING_ORDERS_KEY = "capitalt.pending-orders";
 const CLOSED_KEY = "capitalt.closed-positions";
 const TRANSACTIONS_KEY = "capitalt.transactions";
 const FAVORITES_KEY = "capitalt.favorites";
@@ -28,6 +31,7 @@ const SERVER_SNAPSHOT: AccountSnapshot = {
   ready: false,
   balance: INITIAL_BALANCE,
   positions: [],
+  pendingOrders: [],
   closedPositions: [],
   transactions: [],
   favorites: {},
@@ -37,10 +41,21 @@ const SERVER_SNAPSHOT: AccountSnapshot = {
 export type DemoAccountService = AccountService & {
   addPosition(position: Position): void;
   settlePosition(id: string): void;
+  updatePositionRecord(
+    id: string,
+    patch: Pick<Position, "stopLoss" | "takeProfit">,
+  ): Position | null;
+  addPendingOrder(order: PendingOrder): void;
+  removePendingOrder(id: string): void;
+  updatePendingOrderRecord(
+    id: string,
+    patch: Partial<Omit<PendingOrder, "id" | "symbol" | "createdAt">>,
+  ): PendingOrder | null;
   closePositionRecord(
     position: Position,
     closePrice: number,
     realizedPnl: number,
+    reason?: CloseReason,
   ): ClosedPosition;
 };
 
@@ -84,7 +99,36 @@ function isPosition(value: unknown): value is Position {
     isFiniteNumber(value.lots) &&
     isFiniteNumber(value.openPrice) &&
     isFiniteNumber(value.openedAt) &&
-    (value.pendingUntil === undefined || isFiniteNumber(value.pendingUntil))
+    (value.pendingUntil === undefined || isFiniteNumber(value.pendingUntil)) &&
+    (value.stopLoss === undefined || isFiniteNumber(value.stopLoss)) &&
+    (value.takeProfit === undefined || isFiniteNumber(value.takeProfit))
+  );
+}
+
+const PENDING_TYPES = new Set([
+  "buy_limit",
+  "sell_limit",
+  "buy_stop",
+  "sell_stop",
+  "buy_stop_limit",
+  "sell_stop_limit",
+]);
+
+function isPendingOrder(value: unknown): value is PendingOrder {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.id === "string" &&
+    typeof value.symbol === "string" &&
+    typeof value.type === "string" &&
+    PENDING_TYPES.has(value.type) &&
+    isFiniteNumber(value.lots) &&
+    isFiniteNumber(value.triggerPrice) &&
+    isFiniteNumber(value.createdAt) &&
+    (value.limitPrice === undefined || isFiniteNumber(value.limitPrice)) &&
+    (value.stopLoss === undefined || isFiniteNumber(value.stopLoss)) &&
+    (value.takeProfit === undefined || isFiniteNumber(value.takeProfit))
   );
 }
 
@@ -101,7 +145,11 @@ function isClosedPosition(value: unknown): value is ClosedPosition {
     isFiniteNumber(value.openedAt) &&
     isFiniteNumber(value.closePrice) &&
     isFiniteNumber(value.closedAt) &&
-    isFiniteNumber(value.realizedPnl)
+    isFiniteNumber(value.realizedPnl) &&
+    (value.reason === undefined ||
+      value.reason === "manual" ||
+      value.reason === "stop_loss" ||
+      value.reason === "take_profit")
   );
 }
 
@@ -281,10 +329,65 @@ class DemoAccountStore implements DemoAccountService {
     });
   };
 
+  updatePositionRecord = (
+    id: string,
+    patch: Pick<Position, "stopLoss" | "takeProfit">,
+  ): Position | null => {
+    const current = this.state.positions.find((item) => item.id === id);
+    if (!current) {
+      return null;
+    }
+    const next: Position = {
+      ...current,
+      ...("stopLoss" in patch ? { stopLoss: patch.stopLoss } : {}),
+      ...("takeProfit" in patch ? { takeProfit: patch.takeProfit } : {}),
+    };
+    this.setState({
+      ...this.state,
+      positions: this.state.positions.map((item) =>
+        item.id === id ? next : item,
+      ),
+    });
+    return next;
+  };
+
+  addPendingOrder = (order: PendingOrder): void => {
+    this.setState({
+      ...this.state,
+      pendingOrders: [...this.state.pendingOrders, order],
+    });
+  };
+
+  removePendingOrder = (id: string): void => {
+    this.setState({
+      ...this.state,
+      pendingOrders: this.state.pendingOrders.filter((item) => item.id !== id),
+    });
+  };
+
+  updatePendingOrderRecord = (
+    id: string,
+    patch: Partial<Omit<PendingOrder, "id" | "symbol" | "createdAt">>,
+  ): PendingOrder | null => {
+    const current = this.state.pendingOrders.find((item) => item.id === id);
+    if (!current) {
+      return null;
+    }
+    const next: PendingOrder = { ...current, ...patch };
+    this.setState({
+      ...this.state,
+      pendingOrders: this.state.pendingOrders.map((item) =>
+        item.id === id ? next : item,
+      ),
+    });
+    return next;
+  };
+
   closePositionRecord = (
     position: Position,
     closePrice: number,
     realizedPnl: number,
+    reason: CloseReason = "manual",
   ): ClosedPosition => {
     const closed: ClosedPosition = {
       id: position.id,
@@ -296,6 +399,7 @@ class DemoAccountStore implements DemoAccountService {
       closePrice,
       closedAt: Date.now(),
       realizedPnl,
+      reason,
     };
     this.setState({
       ...this.state,
@@ -327,6 +431,10 @@ class DemoAccountStore implements DemoAccountService {
       ready: true,
       balance,
       positions: readArray(storage.getItem(POSITIONS_KEY), isPosition),
+      pendingOrders: readArray(
+        storage.getItem(PENDING_ORDERS_KEY),
+        isPendingOrder,
+      ),
       closedPositions: readArray(
         storage.getItem(CLOSED_KEY),
         isClosedPosition,
@@ -363,6 +471,10 @@ class DemoAccountStore implements DemoAccountService {
       const storage = window.localStorage;
       storage.setItem(BALANCE_KEY, JSON.stringify(this.state.balance));
       storage.setItem(POSITIONS_KEY, JSON.stringify(this.state.positions));
+      storage.setItem(
+        PENDING_ORDERS_KEY,
+        JSON.stringify(this.state.pendingOrders),
+      );
       storage.setItem(
         CLOSED_KEY,
         JSON.stringify(this.state.closedPositions),

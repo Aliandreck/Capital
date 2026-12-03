@@ -1,5 +1,27 @@
 export type TradeSide = "buy" | "sell";
 
+export type PendingOrderType =
+  | "buy_limit"
+  | "sell_limit"
+  | "buy_stop"
+  | "sell_stop"
+  | "buy_stop_limit"
+  | "sell_stop_limit";
+
+export type PendingOrder = {
+  id: string;
+  symbol: string;
+  type: PendingOrderType;
+  lots: number;
+  /** Stop or limit price that activates the order. */
+  triggerPrice: number;
+  /** Second (limit) price for stop-limit orders only. */
+  limitPrice?: number;
+  stopLoss?: number;
+  takeProfit?: number;
+  createdAt: number;
+};
+
 export type Position = {
   id: string;
   symbol: string;
@@ -7,9 +29,13 @@ export type Position = {
   lots: number;
   openPrice: number;
   openedAt: number;
+  stopLoss?: number;
+  takeProfit?: number;
   /** Set briefly after opening for the optimistic "Opening…" state. */
   pendingUntil?: number;
 };
+
+export type CloseReason = "manual" | "stop_loss" | "take_profit";
 
 export type ClosedPosition = {
   id: string;
@@ -21,6 +47,7 @@ export type ClosedPosition = {
   closePrice: number;
   closedAt: number;
   realizedPnl: number;
+  reason?: CloseReason;
 };
 
 export type Transaction = {

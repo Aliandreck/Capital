@@ -19,6 +19,11 @@ import {
 import { useAccount } from "@/lib/hooks/use-account";
 import { useExecution } from "@/lib/hooks/use-execution";
 import { useMarketCandles } from "@/lib/hooks/use-market-data";
+import {
+  clearMarketDraftLevel,
+  setMarketDraftLevel,
+  useMarketDraft,
+} from "@/lib/trading/market-draft";
 import type { ModifyPendingOrderRequest, Quote } from "@/lib/services/types";
 import { getInstrument } from "@/lib/mock/markets";
 import { formatPips, spreadPips } from "@/lib/trading/calc";
@@ -60,11 +65,6 @@ const LINE_COLORS = {
   limit: "#2DD4BF",
 } as const;
 
-const GHOST_COLORS = {
-  stopLoss: "rgba(239, 68, 68, 0.55)",
-  takeProfit: "rgba(34, 197, 94, 0.55)",
-} as const;
-
 type ChartPanelProps = {
   symbol: string;
   quote: Quote;
@@ -93,16 +93,13 @@ const fieldLabels: Record<string, string> = {
   limitPrice: "Pending limit",
 };
 
-function roundTo(value: number, precision: number): number {
-  return Number(value.toFixed(precision));
-}
-
 export function ChartPanel({ symbol, quote }: ChartPanelProps) {
   const instrument = getInstrument(symbol);
   const { positions, pendingOrders } = useAccount();
   const { modifyPosition, modifyPendingOrder, cancelPendingOrder } =
     useExecution();
   const draft = usePendingDraft();
+  const marketDraft = useMarketDraft();
   const [timeframeLabel, setTimeframeLabel] = useState<Timeframe["label"]>("1h");
   const [pendingDelete, setPendingDelete] = useState<{
     id: string;
@@ -135,12 +132,14 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
         price: position.openPrice,
         color: buy ? LINE_COLORS.buy : LINE_COLORS.sell,
         title: `${buy ? "BUY" : "SELL"} ${lots}`,
+        draggable: true,
+        meta: {
+          kind: "positionEntry",
+          id: position.id,
+          side: position.side,
+          entryPrice: position.openPrice,
+        },
       });
-      // Ghost handles let the user create protection by dragging on the chart.
-      const ghostOffset = Math.max(
-        position.openPrice * 0.004,
-        instrument.pipSize * 200,
-      );
       if (position.stopLoss !== undefined) {
         overlays.push({
           key: `pos-${position.id}-sl`,
@@ -150,21 +149,6 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           dashed: true,
           draggable: true,
           removable: true,
-          meta: { kind: "position", id: position.id, field: "stopLoss" },
-        });
-      } else {
-        overlays.push({
-          key: `pos-${position.id}-sl-ghost`,
-          price: roundTo(
-            buy
-              ? position.openPrice - ghostOffset
-              : position.openPrice + ghostOffset,
-            instrument.precision,
-          ),
-          color: GHOST_COLORS.stopLoss,
-          title: "Set SL · drag",
-          dashed: true,
-          draggable: true,
           meta: { kind: "position", id: position.id, field: "stopLoss" },
         });
       }
@@ -177,21 +161,6 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
           dashed: true,
           draggable: true,
           removable: true,
-          meta: { kind: "position", id: position.id, field: "takeProfit" },
-        });
-      } else {
-        overlays.push({
-          key: `pos-${position.id}-tp-ghost`,
-          price: roundTo(
-            buy
-              ? position.openPrice + ghostOffset
-              : position.openPrice - ghostOffset,
-            instrument.precision,
-          ),
-          color: GHOST_COLORS.takeProfit,
-          title: "Set TP · drag",
-          dashed: true,
-          draggable: true,
           meta: { kind: "position", id: position.id, field: "takeProfit" },
         });
       }
@@ -282,12 +251,59 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
       }
     }
 
+    if (marketDraft && marketDraft.symbol === symbol) {
+      const buy = marketDraft.side === "buy";
+      overlays.push({
+        key: "market-entry",
+        price: marketDraft.price,
+        color: buy ? LINE_COLORS.buy : LINE_COLORS.sell,
+        title: `${buy ? "BUY" : "SELL"} preview`,
+        draggable: true,
+        meta: {
+          kind: "marketEntry",
+          side: marketDraft.side,
+          price: marketDraft.price,
+        },
+      });
+      if (marketDraft.stopLoss !== undefined) {
+        overlays.push({
+          key: "market-sl",
+          price: marketDraft.stopLoss,
+          color: LINE_COLORS.stopLoss,
+          title: "SL preview",
+          dashed: true,
+          draggable: true,
+          removable: true,
+          meta: { kind: "marketProtection", field: "stopLoss" },
+        });
+      }
+      if (marketDraft.takeProfit !== undefined) {
+        overlays.push({
+          key: "market-tp",
+          price: marketDraft.takeProfit,
+          color: LINE_COLORS.takeProfit,
+          title: "TP preview",
+          dashed: true,
+          draggable: true,
+          removable: true,
+          meta: { kind: "marketProtection", field: "takeProfit" },
+        });
+      }
+    }
+
     return overlays;
-  }, [positions, pendingOrders, symbol, draft, instrument.pipSize, instrument.precision]);
+  }, [positions, pendingOrders, symbol, draft, marketDraft]);
 
   function handleLineChange(meta: ChartLineMeta, price: number): boolean {
     if (meta.kind === "draft") {
       updatePendingDraftPrice(meta.field, price);
+      return true;
+    }
+    if (meta.kind === "marketProtection") {
+      setMarketDraftLevel(meta.field, price);
+      return true;
+    }
+    if (meta.kind !== "position" && meta.kind !== "pending") {
       return true;
     }
 
@@ -313,7 +329,15 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
   }
 
   function handleLineDelete(meta: ChartLineMeta) {
-    if (meta.kind === "draft") {
+    if (meta.kind === "marketProtection") {
+      clearMarketDraftLevel(meta.field);
+      return;
+    }
+    if (
+      meta.kind === "draft" ||
+      meta.kind === "positionEntry" ||
+      meta.kind === "marketEntry"
+    ) {
       return;
     }
 
@@ -478,7 +502,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
             Limit
           </span>
           <span className="hidden sm:inline">
-            Drag to modify · double-click to delete
+            Drag the trade line for TP/SL · press a line to remove
           </span>
         </div>
         <div className="flex items-center justify-between gap-3 px-2 pt-1 text-[10px] text-muted-foreground/60">

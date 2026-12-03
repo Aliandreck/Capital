@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
+import { Trash2 } from "lucide-react";
 import {
   CandlestickSeries,
   ColorType,
@@ -16,6 +17,7 @@ import {
 } from "lightweight-charts";
 
 import type { Candle } from "@/lib/mock/ohlc";
+import type { TradeSide } from "@/lib/trading/types";
 import { formatPrice } from "@/lib/utils";
 
 export type ChartLineMeta =
@@ -25,7 +27,17 @@ export type ChartLineMeta =
       id: string;
       field: "triggerPrice" | "limitPrice" | "stopLoss" | "takeProfit";
     }
-  | { kind: "draft"; field: "triggerPrice" | "limitPrice" };
+  | { kind: "draft"; field: "triggerPrice" | "limitPrice" }
+  | { kind: "positionEntry"; id: string; side: TradeSide; entryPrice: number }
+  | { kind: "marketEntry"; side: TradeSide; price: number }
+  | { kind: "marketProtection"; field: "stopLoss" | "takeProfit" };
+
+type AnchorMeta = Extract<
+  ChartLineMeta,
+  { kind: "positionEntry" | "marketEntry" }
+>;
+
+type ProtectionField = "stopLoss" | "takeProfit";
 
 export type ChartLine = {
   key: string;
@@ -46,7 +58,7 @@ type PriceChartProps = {
   lines?: ChartLine[];
   /** Return false to snap the dragged line back to its original price. */
   onLineChange?: (meta: ChartLineMeta, price: number) => boolean | void;
-  /** Fired when a removable line is double-clicked. */
+  /** Fired when the user picks Remove from a line's press menu. */
   onLineDelete?: (meta: ChartLineMeta) => void;
 };
 
@@ -56,7 +68,63 @@ type OverlayEntry = {
   price: number;
 };
 
+type DragState = {
+  key: string;
+  price: number;
+  originalPrice: number;
+  anchor: AnchorMeta | null;
+  field: ProtectionField | null;
+  startX: number;
+  startY: number;
+  downX: number;
+  downY: number;
+  moved: boolean;
+};
+
+type MenuState = {
+  meta: ChartLineMeta;
+  x: number;
+  y: number;
+};
+
 const HIT_RADIUS_PX = 7;
+const CLICK_SLOP_PX = 4;
+
+function anchorMetaOf(meta?: ChartLineMeta): AnchorMeta | null {
+  if (meta?.kind === "positionEntry" || meta?.kind === "marketEntry") {
+    return meta;
+  }
+  return null;
+}
+
+function anchorPriceOf(anchor: AnchorMeta): number {
+  return anchor.kind === "positionEntry" ? anchor.entryPrice : anchor.price;
+}
+
+function protectionFieldFor(
+  anchor: AnchorMeta,
+  price: number,
+): ProtectionField {
+  const takeProfit =
+    price > anchorPriceOf(anchor) === (anchor.side === "buy");
+  return takeProfit ? "takeProfit" : "stopLoss";
+}
+
+function removeLabel(meta: ChartLineMeta): string {
+  if (meta.kind === "position") {
+    return meta.field === "stopLoss" ? "Remove stop loss" : "Remove take profit";
+  }
+  if (meta.kind === "pending") {
+    if (meta.field === "triggerPrice" || meta.field === "limitPrice") {
+      return "Delete order";
+    }
+    return meta.field === "stopLoss" ? "Remove stop loss" : "Remove take profit";
+  }
+  if (meta.kind === "marketProtection") {
+    return meta.field === "stopLoss" ? "Remove stop loss" : "Remove take profit";
+  }
+  return "Remove line";
+}
 
 export function PriceChart({
   candles,
@@ -72,16 +140,14 @@ export function PriceChart({
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const lastCandleRef = useRef<Candle | null>(null);
   const overlaysRef = useRef<Map<string, OverlayEntry>>(new Map());
-  const draggingRef = useRef<{
-    key: string;
-    price: number;
-    originalPrice: number;
-  } | null>(null);
+  const draggingRef = useRef<DragState | null>(null);
+  const previewLineRef = useRef<IPriceLine | null>(null);
   const precisionRef = useRef(precision);
   const onLineChangeRef = useRef(onLineChange);
   const onLineDeleteRef = useRef(onLineDelete);
   const candlesRef = useRef(candles);
   const [chartVersion, setChartVersion] = useState(0);
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
   const candlesReady = candles.length > 0;
@@ -209,13 +275,39 @@ export function PriceChart({
       return best?.entry ?? null;
     }
 
+    function clearPreview() {
+      if (previewLineRef.current) {
+        series.removePriceLine(previewLineRef.current);
+        previewLineRef.current = null;
+      }
+    }
+
+    function applyPreview(field: ProtectionField, price: number) {
+      const color = field === "takeProfit" ? "#22C55E" : "#EF4444";
+      const title = field === "takeProfit" ? "TP" : "SL";
+      if (!previewLineRef.current) {
+        previewLineRef.current = series.createPriceLine({
+          price,
+          color,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title,
+        });
+        return;
+      }
+      previewLineRef.current.applyOptions({ price, color, title });
+    }
+
     function handlePointerDown(event: PointerEvent) {
       const currentSeries = seriesRef.current;
       if (!currentSeries) {
         return;
       }
+      setMenu(null);
       const rect = container!.getBoundingClientRect();
-      const entry = findDraggableAt(event.clientY - rect.top);
+      const localY = event.clientY - rect.top;
+      const entry = findDraggableAt(localY);
       if (!entry) {
         return;
       }
@@ -225,6 +317,13 @@ export function PriceChart({
         key: entry.line.key,
         price: entry.price,
         originalPrice: entry.price,
+        anchor: anchorMetaOf(entry.line.meta),
+        field: null,
+        startX: event.clientX,
+        startY: event.clientY,
+        downX: event.clientX - rect.left,
+        downY: localY,
+        moved: false,
       };
       try {
         container!.setPointerCapture(event.pointerId);
@@ -248,6 +347,14 @@ export function PriceChart({
       }
       event.preventDefault();
       event.stopPropagation();
+      if (
+        !drag.moved &&
+        Math.abs(event.clientX - drag.startX) < CLICK_SLOP_PX &&
+        Math.abs(event.clientY - drag.startY) < CLICK_SLOP_PX
+      ) {
+        return;
+      }
+      drag.moved = true;
       const raw = currentSeries.coordinateToPrice(y);
       if (raw === null) {
         return;
@@ -256,6 +363,13 @@ export function PriceChart({
       const factor = Math.pow(10, digits);
       const next = Math.max(Math.round(raw * factor) / factor, 1 / factor);
       drag.price = next;
+
+      if (drag.anchor) {
+        drag.field = protectionFieldFor(drag.anchor, next);
+        applyPreview(drag.field, next);
+        return;
+      }
+
       const entry = overlaysRef.current.get(drag.key);
       if (entry) {
         entry.price = next;
@@ -270,6 +384,7 @@ export function PriceChart({
       }
       draggingRef.current = null;
       container!.style.cursor = "";
+      clearPreview();
       try {
         if (container!.hasPointerCapture(event.pointerId)) {
           container!.releasePointerCapture(event.pointerId);
@@ -277,7 +392,37 @@ export function PriceChart({
       } catch {
         // The pointer may already be gone.
       }
+
       const entry = overlaysRef.current.get(drag.key);
+
+      if (drag.anchor) {
+        if (
+          drag.moved &&
+          drag.field &&
+          Math.abs(drag.price - anchorPriceOf(drag.anchor)) > 1e-9
+        ) {
+          const derived: ChartLineMeta =
+            drag.anchor.kind === "positionEntry"
+              ? { kind: "position", id: drag.anchor.id, field: drag.field }
+              : { kind: "marketProtection", field: drag.field };
+          onLineChangeRef.current?.(derived, drag.price);
+        }
+        return;
+      }
+
+      if (!drag.moved) {
+        if (entry?.line.removable && entry.line.meta) {
+          const width = container!.clientWidth;
+          const height = container!.clientHeight;
+          setMenu({
+            meta: entry.line.meta,
+            x: Math.min(Math.max(drag.downX, 96), Math.max(width - 96, 96)),
+            y: Math.min(Math.max(drag.downY - 8, 40), height - 8),
+          });
+        }
+        return;
+      }
+
       if (
         entry?.line.meta &&
         Math.abs(drag.price - drag.originalPrice) > 1e-9
@@ -290,34 +435,18 @@ export function PriceChart({
       }
     }
 
-    function handleDoubleClick(event: MouseEvent) {
-      const currentSeries = seriesRef.current;
-      if (!currentSeries) {
-        return;
-      }
-      const rect = container!.getBoundingClientRect();
-      const entry = findDraggableAt(event.clientY - rect.top);
-      if (!entry?.line.removable || !entry.line.meta) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      onLineDeleteRef.current?.(entry.line.meta);
-    }
-
     container.addEventListener("pointerdown", handlePointerDown, true);
     container.addEventListener("pointermove", handlePointerMove, true);
     container.addEventListener("pointerup", finishDrag, true);
     container.addEventListener("pointercancel", finishDrag, true);
-    container.addEventListener("dblclick", handleDoubleClick, true);
 
     return () => {
       container.removeEventListener("pointerdown", handlePointerDown, true);
       container.removeEventListener("pointermove", handlePointerMove, true);
       container.removeEventListener("pointerup", finishDrag, true);
       container.removeEventListener("pointercancel", finishDrag, true);
-      container.removeEventListener("dblclick", handleDoubleClick, true);
       draggingRef.current = null;
+      previewLineRef.current = null;
       overlaysRef.current.clear();
       chart.remove();
       chartRef.current = null;
@@ -452,9 +581,29 @@ export function PriceChart({
   return (
     <div
       ref={containerRef}
-      className="h-full min-h-[280px] w-full"
+      className="relative h-full min-h-[280px] w-full"
       role="img"
-      aria-label="Simulated candlestick price chart with draggable order lines. Drag a line to change its price, double-click to delete it."
-    />
+      aria-label="Simulated candlestick price chart. Drag the buy or sell line up or down to set take profit and stop loss. Press a stop or order line to remove it."
+    >
+      {menu ? (
+        <div
+          className="absolute z-30 -translate-x-1/2 -translate-y-full"
+          style={{ left: menu.x, top: menu.y }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onLineDeleteRef.current?.(menu.meta);
+              setMenu(null);
+            }}
+            className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-2 text-[11px] font-medium text-foreground shadow-panel transition-colors hover:border-loss/60 hover:text-loss"
+          >
+            <Trash2 className="h-3 w-3" aria-hidden="true" />
+            {removeLabel(menu.meta)}
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }

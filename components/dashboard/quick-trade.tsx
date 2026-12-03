@@ -38,6 +38,10 @@ import {
   setPendingDraft,
   usePendingDraft,
 } from "@/lib/trading/pending-draft";
+import {
+  setMarketDraft,
+  useMarketDraft,
+} from "@/lib/trading/market-draft";
 import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
 const lotPresets = ["0.01", "0.10", "0.50", "1.00"];
@@ -95,6 +99,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const { placeOrder, placePendingOrder } = useExecution();
   const leverage = useLeverage();
   const draft = usePendingDraft();
+  const marketDraft = useMarketDraft();
   const [orderKind, setOrderKind] = useState<OrderKind>("market");
   const [marketSide, setMarketSide] = useState<TradeSide>("buy");
   const [lots, setLots] = useState("0.10");
@@ -107,6 +112,12 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   const [oneClick, setOneClick] = useState(false);
   const [enableOpen, setEnableOpen] = useState(false);
   const previousSymbol = useRef(symbol);
+  const appliedMarketRevision = useRef(0);
+  const [preview, setPreview] = useState<{
+    symbol: string;
+    side: TradeSide;
+    price: number;
+  } | null>(null);
 
   const isPending = orderKind !== "market";
   const pendingType = isPending ? (orderKind as PendingOrderType) : null;
@@ -143,6 +154,8 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
     () => (validLots ? pipValue * lotsValue * 20 : 0),
     [pipValue, lotsValue, validLots],
   );
+  const stopLossValue = parseLevel(stopLoss);
+  const takeProfitValue = parseLevel(takeProfit);
 
   useEffect(() => {
     try {
@@ -207,11 +220,58 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
     }
   }, [draft, pendingType, symbol, trigger, limit]);
 
+  // Publish the market ticket as a chart preview while it is being composed.
+  useEffect(() => {
+    if (pendingType || !preview || preview.symbol !== symbol) {
+      setMarketDraft(null);
+      return;
+    }
+    setMarketDraft({
+      symbol,
+      side: preview.side,
+      price: preview.price,
+      stopLoss: parseLevel(stopLoss),
+      takeProfit: parseLevel(takeProfit),
+    });
+  }, [pendingType, preview, symbol, stopLoss, takeProfit]);
+
+  // Chart drags bump the revision; only those write back into the inputs so
+  // typing in the ticket never fights the chart.
+  useEffect(() => {
+    if (
+      !marketDraft ||
+      !preview ||
+      marketDraft.symbol !== symbol ||
+      marketDraft.side !== preview.side ||
+      marketDraft.revision === 0
+    ) {
+      appliedMarketRevision.current = 0;
+      return;
+    }
+    if (marketDraft.revision === appliedMarketRevision.current) {
+      return;
+    }
+    appliedMarketRevision.current = marketDraft.revision;
+    setStopLoss(
+      marketDraft.stopLoss !== undefined ? String(marketDraft.stopLoss) : "",
+    );
+    setTakeProfit(
+      marketDraft.takeProfit !== undefined
+        ? String(marketDraft.takeProfit)
+        : "",
+    );
+  }, [marketDraft, preview, symbol]);
+
+  useEffect(() => () => setMarketDraft(null), []);
+
   useEffect(() => {
     if (previousSymbol.current === symbol) {
       return;
     }
     previousSymbol.current = symbol;
+    setPreview(null);
+    setStopLoss("");
+    setTakeProfit("");
     if (pendingType) {
       const defaults = defaultLevels(pendingType, quote, instrument.precision);
       setTrigger(defaults.trigger);
@@ -246,6 +306,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   function handleKindChange(value: OrderKind) {
     setOrderKind(value);
     setFormError(null);
+    setPreview(null);
     if (value === "market") {
       setTrigger("");
       setLimit("");
@@ -334,6 +395,9 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
         description: `Margin ${formatMoney(margin)} · pip value ${formatMoney(pipValue * lotsValue)}`,
       },
     );
+    setPreview(null);
+    setStopLoss("");
+    setTakeProfit("");
   }
 
   function executePending() {
@@ -371,10 +435,24 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
   }
 
   function handleMarketButtonClick(nextSide: TradeSide) {
-    setMarketSide(nextSide);
-    if (oneClick && !pendingType) {
-      executeMarket(nextSide);
+    if (nextSide !== marketSide) {
+      setStopLoss("");
+      setTakeProfit("");
     }
+    setMarketSide(nextSide);
+    if (pendingType) {
+      return;
+    }
+    if (oneClick) {
+      setPreview(null);
+      executeMarket(nextSide);
+      return;
+    }
+    setPreview({
+      symbol,
+      side: nextSide,
+      price: nextSide === "buy" ? quote.ask : quote.bid,
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -395,6 +473,13 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
 
     if (!validatedLevels(side)) {
       return;
+    }
+    if (!preview) {
+      setPreview({
+        symbol,
+        side,
+        price: side === "buy" ? quote.ask : quote.bid,
+      });
     }
     setConfirmOpen(true);
   }
@@ -595,6 +680,13 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
             <p className="rounded-md border border-[#A78BFA]/30 bg-[#A78BFA]/5 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
               Drag the purple preview line on the chart to position this order,
               then press Place.
+            </p>
+          ) : preview ? (
+            <p className="rounded-md border border-primary/25 bg-primary/[0.04] px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
+              Drag the {preview.side === "buy" ? "buy" : "sell"} line on the
+              chart to add a level:{" "}
+              {preview.side === "buy" ? "up for TP, down for SL" : "down for TP, up for SL"}.
+              Press a stop or target line to remove it.
             </p>
           ) : null}
 
@@ -823,6 +915,26 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
                       : "—"}
                   </dd>
                 </div>
+              ) : null}
+              {!pendingType ? (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Stop loss</dt>
+                    <dd className="font-mono">
+                      {stopLossValue !== undefined
+                        ? formatPrice(stopLossValue, instrument.precision)
+                        : "None"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Take profit</dt>
+                    <dd className="font-mono">
+                      {takeProfitValue !== undefined
+                        ? formatPrice(takeProfitValue, instrument.precision)
+                        : "None"}
+                    </dd>
+                  </div>
+                </>
               ) : null}
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Pip value</dt>

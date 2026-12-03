@@ -1,0 +1,47 @@
+import { redirect } from "next/navigation";
+
+import { SetupNotice } from "@/components/dashboard/setup-notice";
+import { Sidebar } from "@/components/dashboard/sidebar";
+import { Topbar } from "@/components/dashboard/topbar";
+import { getSupabaseEnv } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
+
+// Auth is checked on every request; never prerender the dashboard shell.
+export const dynamic = "force-dynamic";
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  if (!getSupabaseEnv()) {
+    return <SetupNotice />;
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login?next=/dashboard");
+  }
+
+  const email = user.email ?? "demo@xelonmarket.example";
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Sidebar email={email} />
+
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <Topbar email={email} />
+        <main
+          id="main"
+          className="flex-1 bg-[radial-gradient(ellipse_at_top,rgba(255,207,1,0.045),transparent_55%)] px-4 pb-10 pt-5 sm:px-6 lg:px-8"
+        >
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

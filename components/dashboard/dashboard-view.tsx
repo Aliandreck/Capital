@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+
+import { useAccount } from "@/lib/hooks/use-account";
+import { useMarketData } from "@/lib/hooks/use-market-data";
+import { isKnownSymbol } from "@/lib/mock/markets";
+import { AccountSummary } from "./account-summary";
+import { ChartPanel } from "./chart-panel";
+import { DashboardSkeleton } from "./dashboard-skeleton";
+import { OpenPositions } from "./open-positions";
+import { QuickTrade } from "./quick-trade";
+import { Watchlist } from "./watchlist";
+
+const FALLBACK_SYMBOL = "XAUUSD";
+
+export function DashboardView() {
+  const { quotes, mode } = useMarketData();
+  const { ready } = useAccount();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [booted, setBooted] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBooted(true), 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const symbolParam = searchParams.get("symbol");
+  const selectedSymbol = isKnownSymbol(symbolParam)
+    ? (symbolParam as string)
+    : FALLBACK_SYMBOL;
+  const query = searchParams.get("q") ?? "";
+  const quote = quotes[selectedSymbol];
+
+  function setParams(next: { symbol?: string | null; q?: string | null }) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(next)) {
+      if (value === null || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+    const suffix = params.toString();
+    router.replace(suffix ? `/dashboard?${suffix}` : "/dashboard", {
+      scroll: false,
+    });
+  }
+
+  if (!booted || !ready || !quote) {
+    return <DashboardSkeleton />;
+  }
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Dashboard</p>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-[28px]">
+            Your trading overview
+          </h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {mode === "live"
+              ? "Live prices · trading and payments disabled."
+              : "Demo account · prices update continuously."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 text-[11px] text-muted-foreground">
+            <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-primary" />
+            {mode === "live" ? "Live feed" : "Demo feed"}
+          </span>
+          <Badge variant="outline" className="text-[9px]">
+            USD
+          </Badge>
+        </div>
+      </div>
+
+      <AccountSummary />
+
+      <div className="grid gap-4 xl:grid-cols-12 xl:gap-5">
+        <div className="xl:col-span-8">
+          <ChartPanel symbol={selectedSymbol} quote={quote} />
+        </div>
+        <div className="xl:col-span-4">
+          <QuickTrade symbol={selectedSymbol} quote={quote} />
+        </div>
+        <div className="xl:col-span-7">
+          <Watchlist
+            quotes={quotes}
+            selectedSymbol={selectedSymbol}
+            onSelect={(symbol) => setParams({ symbol })}
+            query={query}
+            onClearQuery={() => setParams({ q: null })}
+          />
+        </div>
+        <div className="xl:col-span-5">
+          <OpenPositions />
+        </div>
+      </div>
+
+      <p className="px-1 text-[10px] leading-relaxed text-muted-foreground/60">
+        {mode === "live"
+          ? "Live environment — prices stream from Deriv and account data comes from Supabase. Orders and payments are disabled. Nothing here is investment advice. Trading involves significant risk."
+          : "Demo environment — balances, prices, and trades are simulated and not real market data. Nothing here is investment advice. Trading involves significant risk."}
+      </p>
+    </div>
+  );
+}

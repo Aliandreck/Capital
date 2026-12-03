@@ -1,6 +1,6 @@
 import type { DataMode } from "./types";
 
-const STORAGE_KEY = "capitalt.data-mode";
+const STORAGE_KEY = "xelon.data-mode";
 const listeners = new Set<() => void>();
 let cached: DataMode | null = null;
 

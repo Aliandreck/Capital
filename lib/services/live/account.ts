@@ -15,8 +15,8 @@ import type {
   PaymentResult,
 } from "@/lib/services/types";
 
-const FAVORITES_KEY = "capitalt.favorites";
-const READ_NOTIFICATIONS_KEY = "capitalt.read-notifications";
+const FAVORITES_KEY = "xelon.favorites";
+const READ_NOTIFICATIONS_KEY = "xelon.read-notifications";
 
 const EMPTY_SNAPSHOT: AccountSnapshot = {
   ready: false,
@@ -113,7 +113,10 @@ function parseClosedPosition(value: unknown): ClosedPosition | null {
   };
 }
 
-function parseDepositTransaction(value: unknown): Transaction | null {
+function parseDepositTransaction(
+  value: unknown,
+  method = "M-Pesa",
+): Transaction | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -128,7 +131,7 @@ function parseDepositTransaction(value: unknown): Transaction | null {
     id,
     type: "deposit",
     amount: creditAmount ?? kesAmount,
-    method: "M-Pesa",
+    method,
     createdAt,
     kesAmount,
   };
@@ -281,8 +284,13 @@ class LiveAccountService implements AccountService {
         return;
       }
 
-      const [profileResult, positionsResult, historyResult, depositResult] =
-        await Promise.all([
+      const [
+        profileResult,
+        positionsResult,
+        historyResult,
+        depositResult,
+        manualDepositResult,
+      ] = await Promise.all([
           supabase
             .from("profiles")
             .select("balance")
@@ -306,12 +314,19 @@ class LiveAccountService implements AccountService {
             .eq("user_id", user.id)
             .eq("status", "completed")
             .order("created_at", { ascending: false }),
+          supabase
+            .from("manual_deposits")
+            .select("id, amount, credit_amount, created_at")
+            .eq("user_id", user.id)
+            .eq("status", "approved")
+            .order("created_at", { ascending: false }),
         ]);
 
       const profileRow: unknown = profileResult.data;
       const positionRows: unknown = positionsResult.data;
       const historyRows: unknown = historyResult.data;
       const depositRows: unknown = depositResult.data;
+      const manualDepositRows: unknown = manualDepositResult.data;
 
       const positions = Array.isArray(positionRows)
         ? positionRows
@@ -325,11 +340,18 @@ class LiveAccountService implements AccountService {
             .filter((row): row is ClosedPosition => row !== null)
         : [];
 
-      const transactions = Array.isArray(depositRows)
-        ? depositRows
-            .map((row) => parseDepositTransaction(row))
-            .filter((row): row is Transaction => row !== null)
-        : [];
+      const transactions = [
+        ...(Array.isArray(depositRows)
+          ? depositRows
+              .map((row) => parseDepositTransaction(row))
+              .filter((row): row is Transaction => row !== null)
+          : []),
+        ...(Array.isArray(manualDepositRows)
+          ? manualDepositRows
+              .map((row) => parseDepositTransaction(row, "M-Pesa till"))
+              .filter((row): row is Transaction => row !== null)
+          : []),
+      ].sort((a, b) => b.createdAt - a.createdAt);
 
       this.setState({
         ready: true,

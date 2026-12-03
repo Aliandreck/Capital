@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { InstrumentIcon } from "@/components/instrument-icon";
 import { SpreadBadge } from "@/components/spread-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -192,8 +193,12 @@ export function MarketsView() {
                   <TableRow key={instrument.symbol}>
                     <TableCell className="pl-4">
                       <div className="flex items-center gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-foreground/[0.03] font-mono text-[10px] font-semibold text-foreground/70">
-                          {instrument.symbol.slice(0, 2)}
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-foreground/[0.03]">
+                          <InstrumentIcon
+                            symbol={instrument.symbol}
+                            category={instrument.category}
+                            size={18}
+                          />
                         </span>
                         <div className="min-w-0">
                           <p className="text-[13px] font-medium leading-tight">

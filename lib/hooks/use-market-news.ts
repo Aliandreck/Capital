@@ -26,7 +26,7 @@ const FALLBACK_NEWS: NewsItem[] = [
   },
 ];
 
-const CACHE_KEY = "capitalt.news";
+const CACHE_KEY = "xelon.news";
 const CACHE_TTL = 60_000;
 
 type Cached = { at: number; items: NewsItem[] };

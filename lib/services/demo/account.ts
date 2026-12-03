@@ -16,13 +16,13 @@ import type {
   PaymentResult,
 } from "@/lib/services/types";
 
-const BALANCE_KEY = "capitalt.balance";
-const POSITIONS_KEY = "capitalt.positions";
-const PENDING_ORDERS_KEY = "capitalt.pending-orders";
-const CLOSED_KEY = "capitalt.closed-positions";
-const TRANSACTIONS_KEY = "capitalt.transactions";
-const FAVORITES_KEY = "capitalt.favorites";
-const READ_NOTIFICATIONS_KEY = "capitalt.read-notifications";
+const BALANCE_KEY = "xelon.balance";
+const POSITIONS_KEY = "xelon.positions";
+const PENDING_ORDERS_KEY = "xelon.pending-orders";
+const CLOSED_KEY = "xelon.closed-positions";
+const TRANSACTIONS_KEY = "xelon.transactions";
+const FAVORITES_KEY = "xelon.favorites";
+const READ_NOTIFICATIONS_KEY = "xelon.read-notifications";
 
 const PAYMENT_DELAY_MS = 2000;
 const SETTLE_DELAY_MS = 400;

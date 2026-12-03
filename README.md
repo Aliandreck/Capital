@@ -72,15 +72,15 @@ Deploying? Add the deployed callback URL (`https://your-domain/auth/callback`) t
 | Session persistence ("Remember me" = 30-day cookie) | **Real** |
 | Prices, spreads, 24h changes | **Simulated by default** — random walk in [`lib/services/demo/market-data.ts`](lib/services/demo/market-data.ts), seeded from [`lib/mock/markets.ts`](lib/mock/markets.ts). `NEXT_PUBLIC_DATA_MODE=live` switches to the Deriv tick stream. |
 | Candlestick history | **Synthetic by default** — deterministic OHLC generator in [`lib/mock/ohlc.ts`](lib/mock/ohlc.ts). Optional OANDA practice candles through `app/api/candles/route.ts`. |
-| Account balance, margin, equity, P&L | **Simulated, stateful** — starts at $100,000 and updates as you open/close trades, deposit, or withdraw. Persisted in `localStorage` under `capitalt.*`. |
+| Account balance, margin, equity, P&L | **Simulated, stateful** — starts at $100,000 and updates as you open/close trades, deposit, or withdraw. Persisted in `localStorage` under `xelon.*`. |
 | Watchlist, notifications | **Stateful demo** — favorites and notification read state persist per browser |
 | Quick Trade | **Simulated execution** — validates lots, shows a confirmation modal with pip value and estimated margin, then stores a position with live P&L. Nothing is sent to a broker. |
 | Close position | **Simulated** — confirmation modal, realized P&L credited/debited to the demo balance, archived in History |
-| Deposit / Withdraw | **Demo: simulated** — method selector, 2-second processing state, balance and transaction log persisted in `localStorage`. **Live: M-Pesa STK Push deposits** through Daraja (requires the `MPESA_*` variables + service-role key); withdrawals still disabled |
+| Deposit / Withdraw | **Demo: simulated** — method selector, 2-second processing state, balance and transaction log persisted in `localStorage`. **Live: M-Pesa STK Push** through Daraja plus **manual till deposits** verified by an admin (requires the `MPESA_*` variables + service-role key); withdrawals still disabled |
 | Google / Apple sign-in | **UI only** — buttons show a "coming soon" toast; OAuth flows are out of scope |
 | Markets, Wallet, History, Settings pages | **Implemented** — live quotes, funding, closed-trade log, profile/theme/notification preferences |
 | Contact form | **Real validation** — server action; delivers through Resend when `RESEND_API_KEY` is set, otherwise acknowledges locally |
-| Admin, KYC, payments, live broker order API | **Out of scope** |
+| Admin, KYC, payments, live broker order API | Admin: **manual deposit approvals** at `/admin/deposits`. KYC, live broker order API: out of scope |
 
 ### Mock data files
 
@@ -97,12 +97,12 @@ All market, execution, and account access goes through typed adapters in `lib/se
 
 | Mode | Quotes | Account state | Execution | Payments |
 | --- | --- | --- | --- | --- |
-| `demo` (default) | Random walk in `lib/services/demo/market-data.ts` | `localStorage` under `capitalt.*` | Simulated fills after 400 ms; deposits/withdrawals process for 2 s | Simulated |
+| `demo` (default) | Random walk in `lib/services/demo/market-data.ts` | `localStorage` under `xelon.*` | Simulated fills after 400 ms; deposits/withdrawals process for 2 s | Simulated |
 | `live` | Deriv tick stream (`wss://api.derivws.com/trading/v1/options/ws/public`); falls back to the demo stream after 3 consecutive failures | Supabase `profiles.balance`, `positions`, and `trade_history` for `auth.uid()` | Disabled — Buy/Sell confirm shows “Live execution is not yet available.” | M-Pesa STK Push deposits (Daraja) when `MPESA_*` is configured; withdrawals still disabled |
 
 Set `NEXT_PUBLIC_DATA_MODE=live` in `.env.local` and restart the dev server. Run the `positions` and `trade_history` statements in `supabase/schema.sql` first. Set it back to `demo` (or remove the variable) to return to the self-contained simulator.
 
-The dashboard header also has a runtime **Demo / Live** switch (and a matching item in the account menu). It changes adapters without a rebuild, stores the choice in `localStorage` under `capitalt.data-mode`, and overrides the env default for that browser until you switch back.
+The dashboard header also has a runtime **Demo / Live** switch (and a matching item in the account menu). It changes adapters without a rebuild, stores the choice in `localStorage` under `xelon.data-mode`, and overrides the env default for that browser until you switch back.
 
 ### Swapping mocks for live forex APIs
 
@@ -150,8 +150,28 @@ Live mode supports real M-Pesa STK Push deposits through Safaricom's Daraja API 
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` locally, your HTTPS URL when deployed |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` (server-only) |
 | `NEXT_PUBLIC_USD_KES_RATE` | Fixed USD→KES rate for crediting deposits and dual display (default `129`) |
+| `NEXT_PUBLIC_MPESA_TILL_NUMBER` | Your buy-goods Till number, shown in the Manual Till Deposit form |
 
 Customers pay in KES; the wallet balance is USD. Each deposit stores the KES amount for matching and credits `KES / NEXT_PUBLIC_USD_KES_RATE` (rounded to cents) to `profiles.balance`. The wallet and dashboard show the KES equivalent beneath dollar amounts, and each live deposit lists both the KES paid and the USD credited. The rate is fixed at build time — no live FX feed — so accounting stays deterministic.
+
+### Manual till deposits (admin approval)
+
+The live deposit modal has two modes: **Instant STK Push** (Daraja) and **Manual Till Deposit**. Manual is a fallback for customers who pay the till directly:
+
+1. The customer sends money to the till (`NEXT_PUBLIC_MPESA_TILL_NUMBER`, account name “Xelon Market”), then submits the amount and the M-Pesa receipt code in the deposit modal.
+2. [`submitManualDeposit`](app/actions/manual-deposit.ts) normalizes the code (uppercase, spaces removed), requires 8–12 letters/digits, and inserts a `pending` row in `manual_deposits`. The receipt column is unique, so a code can only be used once — duplicates get “This receipt code has already been used.”
+3. An admin opens `/admin/deposits`, matches the code against the till statement, and approves or rejects it.
+4. Approving calls `approve_manual_deposit`, which locks the deposit and profile rows, credits the USD equivalent of the KES amount, writes a `balance_logs` row, and marks the deposit approved — all in one transaction.
+
+Run [`supabase/manual-deposits.sql`](supabase/manual-deposits.sql) once in the Supabase SQL editor (after `schema.sql`). It adds `profiles.is_admin`, `profiles.email`, the `manual_deposits` and `balance_logs` tables, RLS policies, and the two RPCs.
+
+Grant yourself admin access after signing up:
+
+```sql
+update public.profiles set is_admin = true where email = 'you@example.com';
+```
+
+`/admin/deposits` and `/admin/*` redirect signed-out visitors to `/login` and non-admins to `/dashboard`.
 
 Put real values in `.env.local` (gitignored). In production, add the same variables under Vercel → Project → Settings → Environment Variables. Never prefix the service-role key with `NEXT_PUBLIC_`.
 
@@ -170,6 +190,7 @@ Add these under Vercel → Project → Settings → Environment Variables (Produ
 | `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_ENVIRONMENT`, `MPESA_CALLBACK_SECRET` | As above |
 | `NEXT_PUBLIC_APP_URL` | `https://your-domain` |
 | `NEXT_PUBLIC_USD_KES_RATE` | `129` (or your rate) |
+| `NEXT_PUBLIC_MPESA_TILL_NUMBER` | Your till number for manual deposits |
 
 - `NEXT_PUBLIC_APP_URL` can be omitted on Vercel: the callback URL then derives from `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`. Set it explicitly when you use a custom domain.
 - Safaricom must be able to reach the deployment. Disable Vercel **Deployment Protection** for the domain you test — protected deployments answer `401` and callbacks never arrive.

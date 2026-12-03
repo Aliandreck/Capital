@@ -5,13 +5,16 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Banknote,
+  CheckCircle2,
   CreditCard,
   LoaderCircle,
   Smartphone,
+  Store,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { submitManualDeposit } from "@/app/actions/manual-deposit";
 import { checkDepositStatus } from "@/app/actions/mpesa";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,7 +39,8 @@ import type { DepositStatusResult } from "@/lib/services/types";
 import { cn, formatMoney } from "@/lib/utils";
 
 type DepositTab = "deposit" | "withdraw";
-type Stage = "form" | "confirm" | "processing" | "waiting";
+type Stage = "form" | "confirm" | "processing" | "waiting" | "sent";
+type LiveFlow = "instant" | "manual";
 
 type PaymentMethod = {
   id: string;
@@ -80,6 +84,9 @@ const POLL_TIMEOUT_MS = 60_000;
 const LIVE_MIN_KES = minKesDeposit();
 const LIVE_MAX_KES = 150_000;
 const DEMO_MAX_AMOUNT = 1_000_000;
+const RECEIPT_PATTERN = /^[A-Z0-9]{8,12}$/;
+const TILL_NUMBER = process.env.NEXT_PUBLIC_MPESA_TILL_NUMBER?.trim() ?? "";
+const TILL_ACCOUNT_NAME = "Xelon Market";
 
 function isValidPhone(value: string): boolean {
   const digits = value.replace(/[\s\-().+]/g, "");
@@ -105,6 +112,14 @@ export function DepositModal({
   const [error, setError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("form");
+  const [liveFlow, setLiveFlow] = useState<LiveFlow>("instant");
+  const [receipt, setReceipt] = useState("");
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [sentSummary, setSentSummary] = useState<{
+    amount: number;
+    receipt: string;
+  } | null>(null);
 
   // Incremented to abandon an in-flight poll loop (new attempt or unmount).
   const pollToken = useRef(0);
@@ -121,6 +136,11 @@ export function DepositModal({
       setStage("form");
       setError(null);
       setPhoneError(null);
+      setLiveFlow("instant");
+      setReceipt("");
+      setReceiptError(null);
+      setManualSubmitting(false);
+      setSentSummary(null);
       const live = defaultTab === "deposit" && mode === "live";
       setAmount(live ? String(minKesDeposit()) : "500");
       setPhone("");
@@ -129,6 +149,7 @@ export function DepositModal({
   }, [open, defaultTab, mode]);
 
   const liveDeposit = mode === "live" && tab === "deposit";
+  const manualDeposit = liveDeposit && liveFlow === "manual";
   const methods = liveDeposit ? liveMethods : demoMethods;
 
   const amountValue = Number.parseFloat(amount);
@@ -155,6 +176,10 @@ export function DepositModal({
     setStage("form");
     setError(null);
     setPhoneError(null);
+    setLiveFlow("instant");
+    setReceipt("");
+    setReceiptError(null);
+    setSentSummary(null);
     const live = nextTab === "deposit" && mode === "live";
     if (live) {
       setAmount(String(minKesDeposit()));
@@ -165,6 +190,12 @@ export function DepositModal({
   function handleSubmit() {
     setError(null);
     setPhoneError(null);
+    setReceiptError(null);
+
+    if (manualDeposit) {
+      void submitManual();
+      return;
+    }
 
     if (!validAmount) {
       if (tab === "deposit") {
@@ -192,6 +223,51 @@ export function DepositModal({
       return;
     }
     void process();
+  }
+
+  async function submitManual() {
+    if (!TILL_NUMBER) {
+      setError("Manual till deposits are not configured yet.");
+      return;
+    }
+
+    const code = receipt.replace(/\s+/g, "").toUpperCase();
+    if (!RECEIPT_PATTERN.test(code)) {
+      setReceiptError("Enter the receipt code from your M-Pesa SMS (e.g. QGH7XXXXX).");
+      return;
+    }
+
+    if (!validAmount) {
+      setError(
+        `Enter a whole amount from ${formatKes(LIVE_MIN_KES)} to ${formatKes(LIVE_MAX_KES)}.`,
+      );
+      return;
+    }
+
+    setManualSubmitting(true);
+    try {
+      const result = await submitManualDeposit({
+        amount: amountValue,
+        receipt: code,
+      });
+      if (!result.ok) {
+        if (result.error.toLowerCase().includes("receipt")) {
+          setReceiptError(result.error);
+        } else {
+          setError(result.error);
+        }
+        return;
+      }
+      setSentSummary({ amount: amountValue, receipt: code });
+      setStage("sent");
+      toast.success("Deposit submitted", {
+        description: "We will verify your M-Pesa code and credit your balance.",
+      });
+    } catch {
+      setError("Could not submit the deposit. Please try again.");
+    } finally {
+      setManualSubmitting(false);
+    }
   }
 
   async function process() {
@@ -326,8 +402,8 @@ export function DepositModal({
     );
   }
 
-  const busy = stage === "processing" || stage === "waiting";
-  const processing = stage === "processing";
+  const busy = stage === "processing" || stage === "waiting" || manualSubmitting;
+  const processing = stage === "processing" || manualSubmitting;
 
   return (
     <Dialog
@@ -373,7 +449,97 @@ export function DepositModal({
           })}
         </div>
 
-        <div className="mt-4 space-y-4">
+        {liveDeposit && stage !== "sent" ? (
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel-soft p-1">
+            {(
+              [
+                {
+                  id: "instant",
+                  label: "Instant STK Push",
+                  icon: Smartphone,
+                },
+                { id: "manual", label: "Manual Till Deposit", icon: Store },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = liveFlow === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setLiveFlow(item.id);
+                    setError(null);
+                    setPhoneError(null);
+                    setReceiptError(null);
+                  }}
+                  aria-pressed={active}
+                  disabled={busy}
+                  className={cn(
+                    "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {stage === "sent" ? (
+          <div
+            className="mt-4 space-y-3 rounded-lg border border-gain/30 bg-gain/[0.06] p-4 text-[13px]"
+            role="status"
+          >
+            <div className="flex items-center gap-2 font-medium text-gain">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Payment submitted!
+            </div>
+            <p className="text-muted-foreground">
+              We are verifying your M-Pesa code. Funds will reflect shortly.
+            </p>
+            {sentSummary ? (
+              <p className="font-mono text-[12px] text-muted-foreground">
+                {formatKes(sentSummary.amount)} · code {sentSummary.receipt} ·
+                credits ≈ {formatMoney(usdFromKes(sentSummary.amount))}
+              </p>
+            ) : null}
+            <p className="text-[11px] text-muted-foreground">
+              Your balance updates once an admin approves the deposit.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+          {manualDeposit ? (
+            <div className="space-y-2 rounded-lg border border-line bg-panel-soft p-3 text-[12px]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">Till number</span>
+                <span className="font-mono font-semibold">
+                  {TILL_NUMBER || "Not configured"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">Account name</span>
+                <span className="font-medium">{TILL_ACCOUNT_NAME}</span>
+              </div>
+              <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
+                <li>
+                  On your phone open M-Pesa → Lipa na M-Pesa → Buy Goods and
+                  Services.
+                </li>
+                <li>
+                  Enter the till number and the amount you want to deposit.
+                </li>
+                <li>
+                  Paste the M-Pesa receipt code from the confirmation SMS below.
+                </li>
+              </ol>
+            </div>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="fund-amount">
               Amount ({liveDeposit ? "KES" : "USD"})
@@ -417,7 +583,7 @@ export function DepositModal({
             ) : null}
           </div>
 
-          {liveDeposit ? (
+          {liveDeposit && !manualDeposit ? (
             <div className="space-y-2">
               <Label htmlFor="mpesa-phone">M-Pesa phone</Label>
               <Input
@@ -450,6 +616,48 @@ export function DepositModal({
             </div>
           ) : null}
 
+          {manualDeposit ? (
+            <div className="space-y-2">
+              <Label htmlFor="mpesa-receipt">M-Pesa receipt code</Label>
+              <Input
+                id="mpesa-receipt"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={12}
+                placeholder="QGH7XXXXX"
+                value={receipt}
+                onChange={(event) => {
+                  setReceipt(
+                    event.target.value.toUpperCase().replace(/\s+/g, ""),
+                  );
+                  setReceiptError(null);
+                  setError(null);
+                }}
+                aria-invalid={Boolean(receiptError)}
+                aria-describedby={
+                  receiptError ? "mpesa-receipt-error" : undefined
+                }
+                disabled={busy}
+                className="font-mono uppercase tracking-wide"
+              />
+              {receiptError ? (
+                <p
+                  id="mpesa-receipt-error"
+                  className="text-xs text-loss"
+                  role="alert"
+                >
+                  {receiptError}
+                </p>
+              ) : null}
+              <p className="text-[11px] text-muted-foreground">
+                Paste the code from the M-Pesa SMS you received after paying.
+              </p>
+            </div>
+          ) : null}
+
+          {manualDeposit ? null : (
           <div className="space-y-2">
             <p className="text-sm font-medium">Method</p>
             <div
@@ -493,6 +701,7 @@ export function DepositModal({
               })}
             </div>
           </div>
+          )}
 
           {stage === "confirm" ? (
             <div className="rounded-lg border border-loss/30 bg-loss/[0.06] p-3 text-[12px]">
@@ -516,10 +725,19 @@ export function DepositModal({
               </div>
             </div>
           ) : null}
-        </div>
+          </div>
+        )}
 
         <DialogFooter>
-          {stage === "confirm" ? (
+          {stage === "sent" ? (
+            <Button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="w-full sm:w-auto"
+            >
+              Close
+            </Button>
+          ) : stage === "confirm" ? (
             <>
               <Button
                 type="button"
@@ -554,6 +772,8 @@ export function DepositModal({
                   <LoaderCircle className="animate-spin" aria-hidden="true" />
                   Processing…
                 </>
+              ) : manualDeposit ? (
+                "Submit confirmation"
               ) : tab === "deposit" ? (
                 `Deposit ${displayAmount}`
               ) : (

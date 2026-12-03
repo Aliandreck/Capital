@@ -46,7 +46,7 @@ import { cn, formatMoney, formatPrice } from "@/lib/utils";
 
 const lotPresets = ["0.01", "0.10", "0.50", "1.00"];
 
-const ONE_CLICK_KEY = "capitalt.one-click-trading";
+const ONE_CLICK_KEY = "xelon.one-click-trading";
 
 type OrderKind = "market" | PendingOrderType;
 

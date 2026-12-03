@@ -11,7 +11,7 @@ export type CalendarEvent = {
   previous: string;
 };
 
-const CACHE_KEY = "capitalt.calendar";
+const CACHE_KEY = "xelon.calendar";
 const CACHE_TTL = 60_000;
 
 function dayOffset(days: number, hour: number): string {

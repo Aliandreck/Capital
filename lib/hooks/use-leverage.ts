@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-const STORAGE_KEY = "capitalt.leverage";
+const STORAGE_KEY = "xelon.leverage";
 
 /** Standard leverage choices, from fully funded up to 1:2000. */
 export const LEVERAGE_OPTIONS = [

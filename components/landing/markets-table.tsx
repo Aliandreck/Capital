@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { InstrumentIcon } from "@/components/instrument-icon";
 import {
   Table,
   TableBody,
@@ -90,11 +91,12 @@ export function MarketsTable() {
                   <TableRow key={instrument.symbol}>
                     <TableCell className="pl-4">
                       <div className="flex items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-foreground/[0.03] font-mono text-[10px] font-semibold text-foreground/70"
-                        >
-                          {instrument.symbol.slice(0, 2)}
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-foreground/[0.03]">
+                          <InstrumentIcon
+                            symbol={instrument.symbol}
+                            category={instrument.category}
+                            size={18}
+                          />
                         </span>
                         <div className="min-w-0">
                           <p className="text-[13px] font-medium leading-tight">

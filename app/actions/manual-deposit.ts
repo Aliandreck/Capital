@@ -1,0 +1,121 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { formatKes, minKesDeposit, usdFromKes } from "@/lib/currency";
+import { createClient } from "@/lib/supabase/server";
+
+export type DepositActionResult = { ok: true } | { ok: false; error: string };
+
+const MAX_KES = 150_000;
+const RECEIPT_PATTERN = /^[A-Z0-9]{8,12}$/;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeReceipt(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, "").toUpperCase() : "";
+}
+
+export async function submitManualDeposit(input: {
+  amount: number;
+  receipt: string;
+}): Promise<DepositActionResult> {
+  const receipt = normalizeReceipt(input.receipt);
+  if (!RECEIPT_PATTERN.test(receipt)) {
+    return {
+      ok: false,
+      error: "Enter the M-Pesa receipt code from your SMS (e.g. QGH7XXXXX).",
+    };
+  }
+
+  const minimum = minKesDeposit();
+  const amount = input.amount;
+  if (!Number.isInteger(amount) || amount < minimum || amount > MAX_KES) {
+    return {
+      ok: false,
+      error: `Enter a whole amount between ${formatKes(minimum)} and ${formatKes(MAX_KES)}.`,
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: "Sign in to submit a deposit." };
+  }
+
+  const { error } = await supabase.from("manual_deposits").insert({
+    user_id: user.id,
+    amount,
+    credit_amount: usdFromKes(amount),
+    mpesa_receipt: receipt,
+  });
+
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, error: "This receipt code has already been used." };
+    }
+    return {
+      ok: false,
+      error: "Could not submit the deposit. Please try again.",
+    };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/admin/deposits");
+  return { ok: true };
+}
+
+export async function approveDeposit(
+  depositId: string,
+): Promise<DepositActionResult> {
+  if (!UUID_PATTERN.test(depositId)) {
+    return { ok: false, error: "Invalid deposit." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("approve_manual_deposit", {
+    p_deposit_id: depositId,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error:
+        error.message.includes("Access denied")
+          ? "You do not have admin access."
+          : error.message || "Could not approve the deposit.",
+    };
+  }
+
+  revalidatePath("/admin/deposits");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function rejectDeposit(
+  depositId: string,
+): Promise<DepositActionResult> {
+  if (!UUID_PATTERN.test(depositId)) {
+    return { ok: false, error: "Invalid deposit." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reject_manual_deposit", {
+    p_deposit_id: depositId,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error:
+        error.message.includes("Access denied")
+          ? "You do not have admin access."
+          : error.message || "Could not reject the deposit.",
+    };
+  }
+
+  revalidatePath("/admin/deposits");
+  return { ok: true };
+}

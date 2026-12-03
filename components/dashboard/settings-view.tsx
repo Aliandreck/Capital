@@ -44,15 +44,15 @@ export function SettingsView() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [priceAlerts, setPriceAlerts] = useLocalStorage(
-    "capitalt.pref.price-alerts",
+    "xelon.pref.price-alerts",
     true,
   );
   const [tradeFills, setTradeFills] = useLocalStorage(
-    "capitalt.pref.trade-fills",
+    "xelon.pref.trade-fills",
     true,
   );
   const [weeklySummary, setWeeklySummary] = useLocalStorage(
-    "capitalt.pref.weekly-summary",
+    "xelon.pref.weekly-summary",
     false,
   );
 

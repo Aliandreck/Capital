@@ -66,7 +66,7 @@ export function DashboardView() {
           <p className="mt-1 text-[13px] text-muted-foreground">
             {mode === "live"
               ? "Live prices · trading and payments disabled."
-              : "Demo account · instant execution · drag a trade line for TP/SL, press a line to remove it."}
+              : "Demo account · instant execution · drag a trade line for TP/SL, press a line then tap the red ×."}
           </p>
         </div>
         <div className="flex items-center gap-2">

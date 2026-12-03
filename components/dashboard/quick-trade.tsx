@@ -686,7 +686,7 @@ export function QuickTrade({ symbol, quote }: QuickTradeProps) {
               Drag the {preview.side === "buy" ? "buy" : "sell"} line on the
               chart to add a level:{" "}
               {preview.side === "buy" ? "up for TP, down for SL" : "down for TP, up for SL"}.
-              Press a stop or target line to remove it.
+              Press a stop or target line, then tap the red × to remove it.
             </p>
           ) : null}
 

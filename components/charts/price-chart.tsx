@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import { Trash2 } from "lucide-react";
+import { X } from "lucide-react";
 import {
   CandlestickSeries,
   ColorType,
@@ -304,6 +304,12 @@ export function PriceChart({
       if (!currentSeries) {
         return;
       }
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-line-action]")
+      ) {
+        return;
+      }
       setMenu(null);
       const rect = container!.getBoundingClientRect();
       const localY = event.clientY - rect.top;
@@ -416,8 +422,8 @@ export function PriceChart({
           const height = container!.clientHeight;
           setMenu({
             meta: entry.line.meta,
-            x: Math.min(Math.max(drag.downX, 96), Math.max(width - 96, 96)),
-            y: Math.min(Math.max(drag.downY - 8, 40), height - 8),
+            x: Math.min(Math.max(drag.downX, 12), Math.max(width - 36, 12)),
+            y: Math.min(Math.max(drag.downY, 14), Math.max(height - 14, 14)),
           });
         }
         return;
@@ -582,25 +588,27 @@ export function PriceChart({
     <div
       ref={containerRef}
       className="relative h-full min-h-[280px] w-full"
-      role="img"
-      aria-label="Simulated candlestick price chart. Drag the buy or sell line up or down to set take profit and stop loss. Press a stop or order line to remove it."
+      role="group"
+      aria-label="Simulated candlestick price chart. Drag the buy or sell line up or down to set take profit and stop loss. Press a stop or order line, then press the red cross to remove it."
     >
       {menu ? (
         <div
-          className="absolute z-30 -translate-x-1/2 -translate-y-full"
+          data-line-action
+          className="absolute z-30 -translate-y-1/2"
           style={{ left: menu.x, top: menu.y }}
           onPointerDown={(event) => event.stopPropagation()}
         >
           <button
             type="button"
+            aria-label={removeLabel(menu.meta)}
+            title={removeLabel(menu.meta)}
             onClick={() => {
               onLineDeleteRef.current?.(menu.meta);
               setMenu(null);
             }}
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-2 text-[11px] font-medium text-foreground shadow-panel transition-colors hover:border-loss/60 hover:text-loss"
+            className="grid h-6 w-6 place-items-center rounded-full bg-loss text-background shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Trash2 className="h-3 w-3" aria-hidden="true" />
-            {removeLabel(menu.meta)}
+            <X className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
           </button>
         </div>
       ) : null}

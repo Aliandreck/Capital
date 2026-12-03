@@ -502,7 +502,7 @@ export function ChartPanel({ symbol, quote }: ChartPanelProps) {
             Limit
           </span>
           <span className="hidden sm:inline">
-            Drag the trade line for TP/SL · press a line to remove
+            Drag the trade line for TP/SL · press a line, then tap the red ×
           </span>
         </div>
         <div className="flex items-center justify-between gap-3 px-2 pt-1 text-[10px] text-muted-foreground/60">

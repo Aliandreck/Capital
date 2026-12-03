@@ -27,10 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useAccount } from "@/lib/hooks/use-account";
+import { useNotifications } from "@/lib/hooks/use-notifications";
 import { setMode } from "@/lib/services/mode";
 import { ModeToggle } from "./mode-toggle";
 import { MobileSidebar } from "./sidebar";
-import { NotificationsPanel, notifications } from "./notifications-panel";
+import { NotificationsPanel } from "./notifications-panel";
 
 function comingSoon() {
   toast.info("Coming soon", {
@@ -49,7 +50,8 @@ export function Topbar({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { readNotifications, mode } = useAccount();
+  const { mode } = useAccount();
+  const { unread } = useNotifications();
   const query = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(query);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -57,10 +59,6 @@ export function Topbar({
   useEffect(() => {
     setSearch(query);
   }, [query]);
-
-  const unread = notifications.filter(
-    (item) => !readNotifications.includes(item.id),
-  ).length;
 
   function commitSearch(value: string) {
     const onMarkets = pathname === "/dashboard/markets";

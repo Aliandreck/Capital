@@ -1,4 +1,5 @@
 import { initiateDeposit } from "@/app/actions/mpesa";
+import { requestWithdrawal } from "@/app/actions/withdrawals";
 import { createClient } from "@/lib/supabase/client";
 import type {
   ClosedPosition,
@@ -12,11 +13,15 @@ import type {
   AccountSnapshot,
   DepositOptions,
   DepositResult,
+  FundRequest,
+  FundRequestStatus,
   PaymentResult,
+  WithdrawOptions,
 } from "@/lib/services/types";
 
 const FAVORITES_KEY = "xelon.favorites";
 const READ_NOTIFICATIONS_KEY = "xelon.read-notifications";
+const DELETED_NOTIFICATIONS_KEY = "xelon.deleted-notifications";
 
 const EMPTY_SNAPSHOT: AccountSnapshot = {
   ready: false,
@@ -25,8 +30,10 @@ const EMPTY_SNAPSHOT: AccountSnapshot = {
   pendingOrders: [],
   closedPositions: [],
   transactions: [],
+  requests: [],
   favorites: {},
   readNotifications: [],
+  deletedNotifications: [],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -144,6 +151,66 @@ function parseBalance(value: unknown): number {
   return readNumber(value.balance) ?? 0;
 }
 
+function readStatus(value: unknown): FundRequestStatus | null {
+  return value === "pending" || value === "approved" || value === "rejected"
+    ? value
+    : null;
+}
+
+function parseDepositRequest(value: unknown): FundRequest | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const id = readString(value.id);
+  const amount = readNumber(value.amount);
+  const creditAmount = readNumber(value.credit_amount);
+  const status = readStatus(value.status);
+  const createdAt = readTimestamp(value.created_at);
+  if (!id || amount === null || creditAmount === null || !status || createdAt === null) {
+    return null;
+  }
+  return {
+    id,
+    kind: "deposit",
+    status,
+    amount,
+    amountUsd: creditAmount,
+    reference: readString(value.mpesa_receipt),
+    phone: null,
+    reason: readString(value.rejection_reason),
+    createdAt,
+    processedAt: readTimestamp(value.processed_at),
+  };
+}
+
+function parseWithdrawalRequest(value: unknown): FundRequest | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const id = readString(value.id);
+  const amount = readNumber(value.amount);
+  const status = readStatus(value.status);
+  const phone = readString(value.phone);
+  const createdAt = readTimestamp(value.created_at);
+  if (!id || amount === null || !status || !phone || createdAt === null) {
+    return null;
+  }
+  return {
+    id,
+    kind: "withdraw",
+    status,
+    amount,
+    amountUsd: amount,
+    reference: phone,
+    phone,
+    reason: readString(value.rejection_reason),
+    createdAt,
+    processedAt: readTimestamp(value.processed_at),
+  };
+}
+
+
+
 function readStoredJson(key: string): unknown {
   if (typeof window === "undefined") {
     return null;
@@ -174,6 +241,14 @@ function readStoredFavorites(): Favorites {
 
 function readStoredNotifications(): string[] {
   const value = readStoredJson(READ_NOTIFICATIONS_KEY);
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function readStoredDeletedNotifications(): string[] {
+  const value = readStoredJson(DELETED_NOTIFICATIONS_KEY);
   if (!Array.isArray(value)) {
     return [];
   }
@@ -233,10 +308,16 @@ class LiveAccountService implements AccountService {
     return initiateDeposit({ phone, amount });
   };
 
-  withdraw = async (): Promise<PaymentResult> => ({
-    ok: false,
-    reason: "PAYMENTS_NOT_ENABLED",
-  });
+  withdraw = async (
+    amount: number,
+    options?: WithdrawOptions,
+  ): Promise<PaymentResult> => {
+    const phone = options?.phone?.trim();
+    if (!phone) {
+      return { ok: false, reason: "INVALID_PHONE" };
+    }
+    return requestWithdrawal({ amount, phone });
+  };
 
   toggleFavorite = (symbol: string): void => {
     const favorites = {
@@ -264,9 +345,35 @@ class LiveAccountService implements AccountService {
     this.setState({ ...this.state, readNotifications });
   };
 
+  deleteNotification = (id: string): void => {
+    if (this.state.deletedNotifications.includes(id)) {
+      return;
+    }
+    const deletedNotifications = [...this.state.deletedNotifications, id];
+    const readNotifications = Array.from(
+      new Set([...this.state.readNotifications, id]),
+    );
+    storeJson(DELETED_NOTIFICATIONS_KEY, deletedNotifications);
+    storeJson(READ_NOTIFICATIONS_KEY, readNotifications);
+    this.setState({ ...this.state, deletedNotifications, readNotifications });
+  };
+
+  deleteAllNotifications = (ids: string[]): void => {
+    const deletedNotifications = Array.from(
+      new Set([...this.state.deletedNotifications, ...ids]),
+    );
+    const readNotifications = Array.from(
+      new Set([...this.state.readNotifications, ...ids]),
+    );
+    storeJson(DELETED_NOTIFICATIONS_KEY, deletedNotifications);
+    storeJson(READ_NOTIFICATIONS_KEY, readNotifications);
+    this.setState({ ...this.state, deletedNotifications, readNotifications });
+  };
+
   private async load(): Promise<void> {
     const favorites = readStoredFavorites();
     const readNotifications = readStoredNotifications();
+    const deletedNotifications = readStoredDeletedNotifications();
 
     try {
       const supabase = createClient();
@@ -280,6 +387,7 @@ class LiveAccountService implements AccountService {
           ready: true,
           favorites,
           readNotifications,
+          deletedNotifications,
         });
         return;
       }
@@ -290,6 +398,7 @@ class LiveAccountService implements AccountService {
         historyResult,
         depositResult,
         manualDepositResult,
+        withdrawalResult,
       ] = await Promise.all([
           supabase
             .from("profiles")
@@ -316,10 +425,20 @@ class LiveAccountService implements AccountService {
             .order("created_at", { ascending: false }),
           supabase
             .from("manual_deposits")
-            .select("id, amount, credit_amount, created_at")
+            .select(
+              "id, amount, credit_amount, mpesa_receipt, status, rejection_reason, created_at, processed_at",
+            )
             .eq("user_id", user.id)
-            .eq("status", "approved")
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false })
+            .limit(30),
+          supabase
+            .from("withdrawal_requests")
+            .select(
+              "id, amount, phone, status, rejection_reason, created_at, processed_at",
+            )
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(30),
         ]);
 
       const profileRow: unknown = profileResult.data;
@@ -327,6 +446,7 @@ class LiveAccountService implements AccountService {
       const historyRows: unknown = historyResult.data;
       const depositRows: unknown = depositResult.data;
       const manualDepositRows: unknown = manualDepositResult.data;
+      const withdrawalRows: unknown = withdrawalResult.data;
 
       const positions = Array.isArray(positionRows)
         ? positionRows
@@ -340,18 +460,47 @@ class LiveAccountService implements AccountService {
             .filter((row): row is ClosedPosition => row !== null)
         : [];
 
+      const manualDeposits = Array.isArray(manualDepositRows)
+        ? manualDepositRows
+            .map((row) => parseDepositRequest(row))
+            .filter((row): row is FundRequest => row !== null)
+        : [];
+      const withdrawals = Array.isArray(withdrawalRows)
+        ? withdrawalRows
+            .map((row) => parseWithdrawalRequest(row))
+            .filter((row): row is FundRequest => row !== null)
+        : [];
+
       const transactions = [
         ...(Array.isArray(depositRows)
           ? depositRows
               .map((row) => parseDepositTransaction(row))
               .filter((row): row is Transaction => row !== null)
           : []),
-        ...(Array.isArray(manualDepositRows)
-          ? manualDepositRows
-              .map((row) => parseDepositTransaction(row, "M-Pesa till"))
-              .filter((row): row is Transaction => row !== null)
-          : []),
+        ...manualDeposits
+          .filter((row) => row.status === "approved")
+          .map((row) => ({
+            id: `deposit-${row.id}`,
+            type: "deposit" as const,
+            amount: row.amountUsd,
+            method: "M-Pesa till",
+            createdAt: row.processedAt ?? row.createdAt,
+            kesAmount: row.amount,
+          })),
+        ...withdrawals
+          .filter((row) => row.status === "approved")
+          .map((row) => ({
+            id: `withdraw-${row.id}`,
+            type: "withdraw" as const,
+            amount: row.amountUsd,
+            method: "M-Pesa withdrawal",
+            createdAt: row.processedAt ?? row.createdAt,
+          })),
       ].sort((a, b) => b.createdAt - a.createdAt);
+
+      const requests = [...manualDeposits, ...withdrawals].sort(
+        (a, b) => b.createdAt - a.createdAt,
+      );
 
       this.setState({
         ready: true,
@@ -360,8 +509,10 @@ class LiveAccountService implements AccountService {
         pendingOrders: [],
         closedPositions,
         transactions,
+        requests,
         favorites,
         readNotifications,
+        deletedNotifications,
       });
     } catch {
       this.setState({
@@ -369,6 +520,7 @@ class LiveAccountService implements AccountService {
         ready: true,
         favorites,
         readNotifications,
+        deletedNotifications,
       });
     }
   }

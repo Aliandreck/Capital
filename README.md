@@ -131,7 +131,7 @@ Live mode supports real M-Pesa STK Push deposits through Safaricom's Daraja API 
 
 ### Flow
 
-1. The deposit modal (live mode, Deposit tab) collects a Kenyan phone number and an amount in KES, with a minimum of **$50** (KES 6,450 at the default 129 rate, rounded up so it never credits less than $50).
+1. The deposit modal (live mode, Deposit tab) collects a Kenyan phone number and an amount in KES, with a minimum of **$5** (KES 645 at the default 129 rate, rounded up so it never credits less than $5). Instant STK Push is currently marked “Coming soon” in the UI; Manual Till Deposit is the active flow.
 2. [`initiateDeposit`](app/actions/mpesa.ts) validates the phone/amount, inserts a pending row into `deposit_intents`, and asks Daraja to send an STK Push.
 3. Safaricom posts the result to `/api/mpesa/callback?token=…` ([`app/api/mpesa/callback/route.ts`](app/api/mpesa/callback/route.ts)).
 4. The callback verifies the token, validates the body shape, checks idempotency, verifies the amount, then calls `finalize_deposit` — a security-definer function that marks the intent completed and credits `profiles.balance` in one transaction.
@@ -156,12 +156,13 @@ Customers pay in KES; the wallet balance is USD. Each deposit stores the KES amo
 
 ### Manual till deposits (admin approval)
 
-The live deposit modal has two modes: **Instant STK Push** (Daraja) and **Manual Till Deposit**. Manual is a fallback for customers who pay the till directly:
+The live deposit modal has two modes: **Instant STK Push** (Daraja, disabled and labelled “Coming soon”) and **Manual Till Deposit**, the active flow:
 
-1. The customer sends money to the till (`NEXT_PUBLIC_MPESA_TILL_NUMBER`, account name “Xelon Market”), then submits the amount and the M-Pesa receipt code in the deposit modal.
+1. The customer sends money to the till (`NEXT_PUBLIC_MPESA_TILL_NUMBER`, account name “Malihub Enterprises”), then submits the amount and the M-Pesa receipt code in the deposit modal.
 2. [`submitManualDeposit`](app/actions/manual-deposit.ts) normalizes the code (uppercase, spaces removed), requires 8–12 letters/digits, and inserts a `pending` row in `manual_deposits`. The receipt column is unique, so a code can only be used once — duplicates get “This receipt code has already been used.”
-3. An admin opens `/admin/deposits`, matches the code against the till statement, and approves or rejects it.
+3. An admin opens `/admin/deposits`, matches the code against the till statement, and approves or rejects it with a preset reason (for example “Amount received differs from the amount entered”).
 4. Approving calls `approve_manual_deposit`, which locks the deposit and profile rows, credits the USD equivalent of the KES amount, writes a `balance_logs` row, and marks the deposit approved — all in one transaction.
+5. Rejected deposits appear in the wallet with the reason and a **Resend for approval** button (`resend_manual_deposit` puts the same row back in the queue). Pending and rejected requests also appear in the notifications panel, and the footer watcher shows a one-off toast when a request is approved or rejected.
 
 Run [`supabase/manual-deposits.sql`](supabase/manual-deposits.sql) once in the Supabase SQL editor (after `schema.sql`). It adds `profiles.is_admin`, `profiles.email`, the `manual_deposits` and `balance_logs` tables, RLS policies, and the two RPCs.
 
@@ -173,7 +174,16 @@ update public.profiles set is_admin = true where email = 'you@example.com';
 
 `/admin/deposits` and `/admin/*` redirect signed-out visitors to `/login` and non-admins to `/dashboard`.
 
-The admin console also has an overview (`/admin`) with pending funding, 30-day approvals, user counts, and total balances, plus a users page (`/admin/users`) for audited balance credits/debits and granting or revoking admin access. Run [`supabase/admin-tools.sql`](supabase/admin-tools.sql) for the `admin_adjust_balance` and `admin_set_user_admin` functions. Admins see an **Admin console** link in the dashboard sidebar.
+The admin console also has an overview (`/admin`) with pending deposits, pending withdrawals, 30-day approvals, user counts, and total balances, plus a users page (`/admin/users`) for audited balance credits/debits, granting or revoking admin access, and creating or removing accounts. Run [`supabase/admin-tools.sql`](supabase/admin-tools.sql) for the `admin_adjust_balance` and `admin_set_user_admin` functions. Creating and deleting users uses the Supabase Admin API, so `SUPABASE_SERVICE_ROLE_KEY` must be set on the server. Admins see an **Admin console** link in the dashboard sidebar.
+
+### Withdrawals and resubmissions
+
+Run [`supabase/fund-flows.sql`](supabase/fund-flows.sql) once (after the two migrations above). It adds:
+
+- `withdrawal_requests` (RLS: users insert/read their own pending requests; admins read all) and the `approve_withdrawal` / `reject_withdrawal` RPCs. Approving locks the request and profile, rejects the payout if the balance is insufficient, debits the balance, writes a `balance_logs` row, and marks the request approved.
+- `resend_manual_deposit`, which returns an owner's rejected deposit to the pending queue.
+
+In live mode the Withdraw tab asks only for an M-Pesa number — no card or bank options — and shows “awaiting confirmation” until an admin approves it in `/admin/withdrawals`. Users can refresh the wallet, see pending and rejected requests inline, and receive notifications when a request changes state.
 
 Put real values in `.env.local` (gitignored). In production, add the same variables under Vercel → Project → Settings → Environment Variables. Never prefix the service-role key with `NEXT_PUBLIC_`.
 

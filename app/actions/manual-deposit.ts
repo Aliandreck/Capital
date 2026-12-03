@@ -96,6 +96,7 @@ export async function approveDeposit(
 
 export async function rejectDeposit(
   depositId: string,
+  reason?: string,
 ): Promise<DepositActionResult> {
   if (!UUID_PATTERN.test(depositId)) {
     return { ok: false, error: "Invalid deposit." };
@@ -104,6 +105,7 @@ export async function rejectDeposit(
   const supabase = await createClient();
   const { error } = await supabase.rpc("reject_manual_deposit", {
     p_deposit_id: depositId,
+    p_reason: reason ?? null,
   });
 
   if (error) {
@@ -116,6 +118,38 @@ export async function rejectDeposit(
     };
   }
 
+  revalidatePath("/admin/deposits");
+  return { ok: true };
+}
+
+export async function resendDeposit(
+  depositId: string,
+): Promise<DepositActionResult> {
+  if (!UUID_PATTERN.test(depositId)) {
+    return { ok: false, error: "Invalid deposit." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resend_manual_deposit", {
+    p_deposit_id: depositId,
+  });
+
+  if (error) {
+    if (error.code === "PGRST202" || /schema cache/i.test(error.message)) {
+      return {
+        ok: false,
+        error: "Resending is not available yet. Please contact support.",
+      };
+    }
+    return {
+      ok: false,
+      error: /only rejected/i.test(error.message)
+        ? "This deposit is no longer rejected, so it cannot be resent."
+        : error.message || "Could not resend the deposit.",
+    };
+  }
+
+  revalidatePath("/dashboard");
   revalidatePath("/admin/deposits");
   return { ok: true };
 }

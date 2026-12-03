@@ -14,6 +14,7 @@ import type {
   DepositOptions,
   DepositResult,
   PaymentResult,
+  WithdrawOptions,
 } from "@/lib/services/types";
 
 const BALANCE_KEY = "xelon.balance";
@@ -23,6 +24,7 @@ const CLOSED_KEY = "xelon.closed-positions";
 const TRANSACTIONS_KEY = "xelon.transactions";
 const FAVORITES_KEY = "xelon.favorites";
 const READ_NOTIFICATIONS_KEY = "xelon.read-notifications";
+const DELETED_NOTIFICATIONS_KEY = "xelon.deleted-notifications";
 
 const PAYMENT_DELAY_MS = 2000;
 const SETTLE_DELAY_MS = 400;
@@ -34,8 +36,10 @@ const SERVER_SNAPSHOT: AccountSnapshot = {
   pendingOrders: [],
   closedPositions: [],
   transactions: [],
+  requests: [],
   favorites: {},
   readNotifications: [],
+  deletedNotifications: [],
 };
 
 export type DemoAccountService = AccountService & {
@@ -256,7 +260,10 @@ class DemoAccountStore implements DemoAccountService {
     };
   };
 
-  withdraw = async (amount: number, method: string): Promise<PaymentResult> => {
+  withdraw = async (
+    amount: number,
+    options?: WithdrawOptions,
+  ): Promise<PaymentResult> => {
     if (!Number.isFinite(amount) || amount <= 0) {
       return { ok: false, reason: "INVALID_AMOUNT" };
     }
@@ -272,7 +279,7 @@ class DemoAccountStore implements DemoAccountService {
           id: makeId(),
           type: "withdraw",
           amount,
-          method,
+          method: options?.method ?? "M-Pesa",
           createdAt: Date.now(),
         },
         ...this.state.transactions,
@@ -304,6 +311,31 @@ class DemoAccountStore implements DemoAccountService {
   markAllNotificationsRead = (ids: string[]): void => {
     this.setState({
       ...this.state,
+      readNotifications: Array.from(
+        new Set([...this.state.readNotifications, ...ids]),
+      ),
+    });
+  };
+
+  deleteNotification = (id: string): void => {
+    if (this.state.deletedNotifications.includes(id)) {
+      return;
+    }
+    this.setState({
+      ...this.state,
+      deletedNotifications: [...this.state.deletedNotifications, id],
+      readNotifications: Array.from(
+        new Set([...this.state.readNotifications, id]),
+      ),
+    });
+  };
+
+  deleteAllNotifications = (ids: string[]): void => {
+    this.setState({
+      ...this.state,
+      deletedNotifications: Array.from(
+        new Set([...this.state.deletedNotifications, ...ids]),
+      ),
       readNotifications: Array.from(
         new Set([...this.state.readNotifications, ...ids]),
       ),
@@ -426,6 +458,7 @@ class DemoAccountStore implements DemoAccountService {
 
     const favoritesRaw = parseJson(storage.getItem(FAVORITES_KEY));
     const readRaw = parseJson(storage.getItem(READ_NOTIFICATIONS_KEY));
+    const deletedRaw = parseJson(storage.getItem(DELETED_NOTIFICATIONS_KEY));
 
     this.state = {
       ready: true,
@@ -443,8 +476,10 @@ class DemoAccountStore implements DemoAccountService {
         storage.getItem(TRANSACTIONS_KEY),
         isTransaction,
       ),
+      requests: [],
       favorites: isFavorites(favoritesRaw) ? favoritesRaw : {},
       readNotifications: isStringArray(readRaw) ? readRaw : [],
+      deletedNotifications: isStringArray(deletedRaw) ? deletedRaw : [],
     };
 
     this.emit();
@@ -487,6 +522,10 @@ class DemoAccountStore implements DemoAccountService {
       storage.setItem(
         READ_NOTIFICATIONS_KEY,
         JSON.stringify(this.state.readNotifications),
+      );
+      storage.setItem(
+        DELETED_NOTIFICATIONS_KEY,
+        JSON.stringify(this.state.deletedNotifications),
       );
     } catch {
       // Quota or privacy mode: state still works in memory.

@@ -6,9 +6,18 @@ import { Check, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { approveDeposit, rejectDeposit } from "@/app/actions/manual-deposit";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -18,7 +27,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatKes } from "@/lib/currency";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
+
+const OTHER_REASON = "Other reason (use the note below)";
+
+const rejectReasons = [
+  "Amount received differs from the amount entered. Please double-check the amount and resend.",
+  "Receipt code was not found on the M-Pesa statement.",
+  "No matching payment was received.",
+  "This receipt code was already used.",
+  "Payment was sent to a different till or account.",
+  OTHER_REASON,
+];
 
 export type AdminDepositRow = {
   id: string;
@@ -50,6 +70,14 @@ export function AdminDepositsView({ rows }: { rows: AdminDepositRow[] }) {
   const [, startTransition] = useTransition();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<AdminDepositRow | null>(null);
+  const [rejectReason, setRejectReason] = useState(rejectReasons[0]);
+  const [rejectNote, setRejectNote] = useState("");
+
+  function openReject(row: AdminDepositRow) {
+    setRejectTarget(row);
+    setRejectReason(rejectReasons[0]);
+    setRejectNote("");
+  }
 
   const pending = rows.filter((row) => row.status === "pending");
   const processed = rows.filter((row) => row.status !== "pending");
@@ -74,9 +102,17 @@ export function AdminDepositsView({ rows }: { rows: AdminDepositRow[] }) {
     if (!rejectTarget) {
       return;
     }
+    const note = rejectNote.trim();
+    const reason =
+      rejectReason === OTHER_REASON
+        ? note || "Deposit was not approved."
+        : note
+          ? `${rejectReason} Note: ${note}`
+          : rejectReason;
+
     const target = rejectTarget;
     setPendingId(target.id);
-    const result = await rejectDeposit(target.id);
+    const result = await rejectDeposit(target.id, reason);
     setPendingId(null);
     setRejectTarget(null);
 
@@ -168,7 +204,7 @@ export function AdminDepositsView({ rows }: { rows: AdminDepositRow[] }) {
                             type="button"
                             size="sm"
                             variant="destructive"
-                            onClick={() => setRejectTarget(row)}
+                            onClick={() => openReject(row)}
                             disabled={busy}
                           >
                             <X aria-hidden="true" />
@@ -203,6 +239,7 @@ export function AdminDepositsView({ rows }: { rows: AdminDepositRow[] }) {
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead>M-Pesa code</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Reason</TableHead>
                   <TableHead>Processed</TableHead>
                 </TableRow>
               </TableHeader>
@@ -227,6 +264,9 @@ export function AdminDepositsView({ rows }: { rows: AdminDepositRow[] }) {
                         {row.status === "approved" ? "Approved" : "Rejected"}
                       </Badge>
                     </TableCell>
+                    <TableCell className="max-w-[220px] text-[11px] text-muted-foreground">
+                      {row.rejectionReason ?? "—"}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-[12px] text-muted-foreground">
                       {formatWhen(row.processedAt)}
                     </TableCell>
@@ -238,24 +278,98 @@ export function AdminDepositsView({ rows }: { rows: AdminDepositRow[] }) {
         )}
       </section>
 
-      <ConfirmDialog
+      <Dialog
         open={rejectTarget !== null}
         onOpenChange={(next) => {
           if (!next) {
             setRejectTarget(null);
           }
         }}
-        title="Reject this deposit?"
-        description={
-          rejectTarget
-            ? `${formatKes(rejectTarget.amountKes)} from ${rejectTarget.email} · code ${rejectTarget.receipt}. The user will not be credited.`
-            : undefined
-        }
-        confirmLabel="Reject deposit"
-        destructive
-        loading={pendingId !== null && rejectTarget?.id === pendingId}
-        onConfirm={handleReject}
-      />
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject this deposit?</DialogTitle>
+            <DialogDescription>
+              {rejectTarget
+                ? `${formatKes(rejectTarget.amountKes)} from ${rejectTarget.email} · code ${rejectTarget.receipt}. The user will not be credited.`
+                : undefined}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <p className="text-sm font-medium">Reason shown to the user</p>
+            <div className="space-y-1.5" role="radiogroup" aria-label="Rejection reason">
+              {rejectReasons.map((reason) => {
+                const active = rejectReason === reason;
+                return (
+                  <button
+                    key={reason}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setRejectReason(reason)}
+                    className={cn(
+                      "flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left text-[12px] transition-colors",
+                      active
+                        ? "border-primary/50 bg-primary/[0.07]"
+                        : "border-line hover:bg-foreground/[0.025]",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full border",
+                        active ? "border-primary" : "border-line",
+                      )}
+                    >
+                      {active ? (
+                        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                      ) : null}
+                    </span>
+                    {reason}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="reject-note">Note (optional)</Label>
+              <Input
+                id="reject-note"
+                type="text"
+                placeholder="e.g. Received KES 1,000 but request was KES 2,000"
+                value={rejectNote}
+                onChange={(event) => setRejectNote(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRejectTarget(null)}
+              disabled={pendingId !== null}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleReject}
+              disabled={pendingId !== null}
+            >
+              {pendingId !== null ? (
+                <>
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  Rejecting…
+                </>
+              ) : (
+                "Reject deposit"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

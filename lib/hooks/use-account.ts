@@ -10,15 +10,18 @@ import type {
   DepositOptions,
   DepositResult,
   PaymentResult,
+  WithdrawOptions,
 } from "@/lib/services/types";
 
 export type AccountState = AccountSnapshot & {
   mode: DataMode;
   deposit: (amount: number, options?: DepositOptions) => Promise<DepositResult>;
-  withdraw: (amount: number, method: string) => Promise<PaymentResult>;
+  withdraw: (amount: number, options?: WithdrawOptions) => Promise<PaymentResult>;
   toggleFavorite: (symbol: string) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: (ids: string[]) => void;
+  deleteNotification: (id: string) => void;
+  deleteAllNotifications: (ids: string[]) => void;
   refresh: () => Promise<void>;
 };
 
@@ -39,6 +42,8 @@ export function useAccount(): AccountState {
     toggleFavorite: services.account.toggleFavorite,
     markNotificationRead: services.account.markNotificationRead,
     markAllNotificationsRead: services.account.markAllNotificationsRead,
+    deleteNotification: services.account.deleteNotification,
+    deleteAllNotifications: services.account.deleteAllNotifications,
     refresh: services.account.refresh,
   };
 }

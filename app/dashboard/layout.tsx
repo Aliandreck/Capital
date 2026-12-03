@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { FundStatusWatcher } from "@/components/dashboard/fund-status-watcher";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
@@ -42,6 +43,7 @@ export default async function DashboardLayout({
       <Sidebar email={email} isAdmin={isAdmin} />
 
       <div className="flex min-h-screen flex-col lg:pl-64">
+        <FundStatusWatcher />
         <Topbar email={email} isAdmin={isAdmin} />
         <main
           id="main"

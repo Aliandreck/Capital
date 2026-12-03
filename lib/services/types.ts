@@ -108,7 +108,9 @@ export type ClosePositionResult =
 export type PaymentFailureReason =
   | "PAYMENTS_NOT_ENABLED"
   | "INSUFFICIENT_FUNDS"
-  | "INVALID_AMOUNT";
+  | "INVALID_AMOUNT"
+  | "INVALID_PHONE"
+  | "UNKNOWN";
 
 export type PaymentResult =
   | { ok: true }
@@ -120,6 +122,35 @@ export type DepositOptions = {
   phone?: string;
   /** Funding method label kept for the demo transaction log. */
   method?: string;
+};
+
+/** Options accepted by {@link AccountService.withdraw}. */
+export type WithdrawOptions = {
+  /** Kenyan MSISDN that should receive the payout (live only). */
+  phone?: string;
+  /** Payout method label kept for the demo transaction log. */
+  method?: string;
+};
+
+export type FundRequestStatus = "pending" | "approved" | "rejected";
+
+/**
+ * A deposit or withdrawal awaiting (or having received) an admin decision.
+ * Deposits carry a KES `amount`; withdrawals carry a USD `amount`.
+ */
+export type FundRequest = {
+  id: string;
+  kind: "deposit" | "withdraw";
+  status: FundRequestStatus;
+  amount: number;
+  /** USD credited (deposit) or debited (withdraw) when approved. */
+  amountUsd: number;
+  /** M-Pesa receipt code for deposits, phone number for withdrawals. */
+  reference: string | null;
+  phone: string | null;
+  reason: string | null;
+  createdAt: number;
+  processedAt: number | null;
 };
 
 export type DepositFailureReason =
@@ -168,8 +199,11 @@ export type AccountSnapshot = {
   pendingOrders: PendingOrder[];
   closedPositions: ClosedPosition[];
   transactions: Transaction[];
+  /** Recent deposit/withdrawal requests with their admin decision. */
+  requests: FundRequest[];
   favorites: Favorites;
   readNotifications: string[];
+  deletedNotifications: string[];
 };
 
 export interface MarketDataService {
@@ -210,10 +244,12 @@ export interface AccountService {
   /** Reload server-side account data (no-op for the demo adapter). */
   refresh(): Promise<void>;
   deposit(amount: number, options?: DepositOptions): Promise<DepositResult>;
-  withdraw(amount: number, method: string): Promise<PaymentResult>;
+  withdraw(amount: number, options?: WithdrawOptions): Promise<PaymentResult>;
   toggleFavorite(symbol: string): void;
   markNotificationRead(id: string): void;
   markAllNotificationsRead(ids: string[]): void;
+  deleteNotification(id: string): void;
+  deleteAllNotifications(ids: string[]): void;
 }
 
 export type Services = {

@@ -39,7 +39,7 @@ import type { DepositStatusResult } from "@/lib/services/types";
 import { cn, formatMoney } from "@/lib/utils";
 
 type DepositTab = "deposit" | "withdraw";
-type Stage = "form" | "confirm" | "processing" | "waiting" | "sent";
+type Stage = "form" | "confirm" | "processing" | "waiting" | "sent" | "requested";
 type LiveFlow = "instant" | "manual";
 
 type PaymentMethod = {
@@ -142,13 +142,16 @@ export function DepositModal({
       setManualSubmitting(false);
       setSentSummary(null);
       const live = defaultTab === "deposit" && mode === "live";
-      setAmount(live ? String(minKesDeposit()) : "500");
+      setAmount(
+        live ? String(minKesDeposit()) : defaultTab === "withdraw" ? "50" : "500",
+      );
       setPhone("");
       setMethod(live ? "mpesa" : "card");
     }
   }, [open, defaultTab, mode]);
 
   const liveDeposit = mode === "live" && tab === "deposit";
+  const liveWithdraw = mode === "live" && tab === "withdraw";
   const manualDeposit = liveDeposit && liveFlow === "manual";
   const methods = liveDeposit ? liveMethods : demoMethods;
 
@@ -181,10 +184,12 @@ export function DepositModal({
     setReceiptError(null);
     setSentSummary(null);
     const live = nextTab === "deposit" && mode === "live";
-    if (live) {
-      setAmount(String(minKesDeposit()));
-    }
+    setAmount(
+      live ? String(minKesDeposit()) : nextTab === "withdraw" ? "50" : "500",
+    );
     setMethod(live ? "mpesa" : "card");
+    setPhone("");
+    pollToken.current += 1;
   }
 
   function handleSubmit() {
@@ -209,11 +214,11 @@ export function DepositModal({
       }
       return;
     }
-    if (liveDeposit && !isValidPhone(phone)) {
+    if ((liveDeposit || liveWithdraw) && !isValidPhone(phone)) {
       setPhoneError("Enter a valid Safaricom number, e.g. 0712 345 678.");
       return;
     }
-    if (tab === "withdraw" && mode !== "live" && amountValue > balance) {
+    if (tab === "withdraw" && amountValue > balance) {
       setError(`You can withdraw up to ${formatMoney(balance)}.`);
       return;
     }
@@ -258,6 +263,7 @@ export function DepositModal({
         }
         return;
       }
+      await refresh();
       setSentSummary({ amount: amountValue, receipt: code });
       setStage("sent");
       toast.success("Deposit submitted", {
@@ -275,13 +281,17 @@ export function DepositModal({
       await processLiveDeposit();
       return;
     }
+    if (liveWithdraw) {
+      await processLiveWithdraw();
+      return;
+    }
 
     setStage("processing");
 
     const result =
       tab === "deposit"
         ? await deposit(amountValue, { method: methodLabel })
-        : await withdraw(amountValue, methodLabel);
+        : await withdraw(amountValue, { method: methodLabel });
 
     if (!result.ok) {
       setStage("form");
@@ -309,6 +319,43 @@ export function DepositModal({
     }
     setStage("form");
     onOpenChange(false);
+  }
+
+  async function processLiveWithdraw() {
+    setStage("processing");
+
+    let result;
+    try {
+      result = await withdraw(amountValue, { phone });
+    } catch {
+      setStage("form");
+      toast.error("Could not request the withdrawal", {
+        description: "Check your connection and try again.",
+      });
+      return;
+    }
+
+    if (!result.ok) {
+      setStage("form");
+      if (result.reason === "INVALID_PHONE") {
+        setPhoneError("Enter a valid Safaricom number, e.g. 0712 345 678.");
+      } else if (result.reason === "INSUFFICIENT_FUNDS") {
+        setError(`You can withdraw up to ${formatMoney(balance)}.`);
+      } else if (result.reason === "INVALID_AMOUNT") {
+        setError(`Enter a withdrawal amount up to ${formatMoney(balance)}.`);
+      } else {
+        toast.error("Could not request the withdrawal", {
+          description: "Please try again.",
+        });
+      }
+      return;
+    }
+
+    await refresh();
+    setStage("requested");
+    toast.success("Withdrawal requested", {
+      description: `${formatMoney(amountValue)} to ${phone}. Awaiting admin confirmation.`,
+    });
   }
 
   async function processLiveDeposit() {
@@ -414,8 +461,10 @@ export function DepositModal({
         <DialogHeader>
           <DialogTitle>Manage funds</DialogTitle>
           <DialogDescription>
-            Balance {formatMoney(balance)} (≈ {formatKes(kesFromUsd(balance))})
-            · movements update your account instantly.
+            Balance {formatMoney(balance)} (≈ {formatKes(kesFromUsd(balance))}) ·{" "}
+            {mode === "live"
+              ? "deposits and withdrawals are confirmed by an admin."
+              : "movements update your account instantly."}
           </DialogDescription>
         </DialogHeader>
 
@@ -534,6 +583,26 @@ export function DepositModal({
               Your balance updates once an admin approves the deposit.
             </p>
           </div>
+        ) : stage === "requested" ? (
+          <div
+            className="mt-4 space-y-3 rounded-lg border border-primary/30 bg-primary/[0.06] p-4 text-[13px]"
+            role="status"
+          >
+            <div className="flex items-center gap-2 font-medium text-brand">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Withdrawal requested
+            </div>
+            <p className="text-muted-foreground">
+              An admin will confirm and send the funds to your M-Pesa number.
+              You will be notified here when it is processed.
+            </p>
+            <p className="font-mono text-[12px] text-muted-foreground">
+              {formatMoney(amountValue)} → {phone}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Your balance is debited only after approval.
+            </p>
+          </div>
         ) : (
           <div className="mt-4 space-y-4">
           {manualDeposit ? (
@@ -596,7 +665,14 @@ export function DepositModal({
                   : formatMoney(MIN_DEPOSIT_USD)}
                 .
               </p>
-            ) : null}
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                Available to withdraw {formatMoney(balance)}.
+                {liveWithdraw
+                  ? " Requests are paid after admin confirmation."
+                  : ""}
+              </p>
+            )}
             {liveDeposit && validAmount ? (
               <p className="text-[11px] text-muted-foreground">
                 Credits ≈ {formatMoney(usdFromKes(amountValue))} to your USD
@@ -605,7 +681,7 @@ export function DepositModal({
             ) : null}
           </div>
 
-          {liveDeposit && !manualDeposit ? (
+          {(liveDeposit && !manualDeposit) || liveWithdraw ? (
             <div className="space-y-2">
               <Label htmlFor="mpesa-phone">M-Pesa phone</Label>
               <Input
@@ -635,6 +711,11 @@ export function DepositModal({
                   {phoneError}
                 </p>
               ) : null}
+              <p className="text-[11px] text-muted-foreground">
+                {liveWithdraw
+                  ? "Funds are sent to this number after an admin confirms the request."
+                  : "Safaricom will prompt this number to approve the payment."}
+              </p>
             </div>
           ) : null}
 
@@ -679,7 +760,7 @@ export function DepositModal({
             </div>
           ) : null}
 
-          {manualDeposit ? null : (
+          {manualDeposit || liveWithdraw ? null : (
           <div className="space-y-2">
             <p className="text-sm font-medium">Method</p>
             <div
@@ -727,8 +808,9 @@ export function DepositModal({
 
           {stage === "confirm" ? (
             <div className="rounded-lg border border-loss/30 bg-loss/[0.06] p-3 text-[12px]">
-              Withdraw {formatMoney(amountValue)} via {methodLabel}? This cannot
-              be reversed.
+              {liveWithdraw
+                ? `Request a withdrawal of ${formatMoney(amountValue)} to ${phone}? An admin must confirm before funds are sent.`
+                : `Withdraw ${formatMoney(amountValue)} via ${methodLabel}? This cannot be reversed.`}
             </div>
           ) : null}
 
@@ -751,7 +833,7 @@ export function DepositModal({
         )}
 
         <DialogFooter>
-          {stage === "sent" ? (
+          {stage === "sent" || stage === "requested" ? (
             <Button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -798,6 +880,8 @@ export function DepositModal({
                 "Submit confirmation"
               ) : tab === "deposit" ? (
                 `Deposit ${displayAmount}`
+              ) : liveWithdraw ? (
+                `Request withdrawal ${displayAmount}`
               ) : (
                 `Withdraw ${displayAmount}`
               )}

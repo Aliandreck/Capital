@@ -2,10 +2,22 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Search, ShieldCheck, Wallet } from "lucide-react";
+import {
+  LoaderCircle,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { adjustUserBalance, setUserAdmin } from "@/app/actions/admin-users";
+import {
+  adjustUserBalance,
+  createUser,
+  deleteUser,
+  setUserAdmin,
+} from "@/app/actions/admin-users";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +82,14 @@ export function AdminUsersView({
     makeAdmin: boolean;
   } | null>(null);
   const [accessBusy, setAccessBusy] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<AdminUserRow | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
   const needle = query.trim().toLowerCase();
   const filtered = needle
@@ -118,6 +138,65 @@ export function AdminUsersView({
     startTransition(() => router.refresh());
   }
 
+  function openAdd() {
+    setAddOpen(true);
+    setNewEmail("");
+    setNewName("");
+    setNewPassword("");
+    setAddError(null);
+  }
+
+  async function submitCreate() {
+    if (!newEmail.trim()) {
+      setAddError("Enter an email address.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setAddError("Use a temporary password of at least 8 characters.");
+      return;
+    }
+
+    setCreating(true);
+    setAddError(null);
+    const result = await createUser({
+      email: newEmail,
+      fullName: newName,
+      password: newPassword,
+    });
+    setCreating(false);
+
+    if (!result.ok) {
+      setAddError(result.error);
+      return;
+    }
+
+    toast.success("User created", {
+      description: `${newEmail.trim()} can sign in with the temporary password.`,
+    });
+    setAddOpen(false);
+    startTransition(() => router.refresh());
+  }
+
+  async function submitRemove() {
+    if (!removeTarget) {
+      return;
+    }
+    setRemoveBusy(true);
+    const result = await deleteUser(removeTarget.id);
+    setRemoveBusy(false);
+    setRemoveTarget(null);
+
+    if (!result.ok) {
+      toast.error("Could not remove user", { description: result.error });
+      return;
+    }
+
+    toast.success("User removed", {
+      description: `${removeTarget.email} no longer has access.`,
+    });
+    startTransition(() => router.refresh());
+  }
+
   async function submitAccessChange() {
     if (!accessTarget) {
       return;
@@ -145,19 +224,25 @@ export function AdminUsersView({
 
   return (
     <div className="space-y-4">
-      <div className="relative w-full max-w-sm">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          placeholder="Search email or name…"
-          aria-label="Search users"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="h-9 pl-9"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            placeholder="Search email or name…"
+            aria-label="Search users"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-9 pl-9"
+          />
+        </div>
+        <Button type="button" onClick={openAdd}>
+          <UserPlus aria-hidden="true" />
+          Add user
+        </Button>
       </div>
 
       <section className="rounded-xl border border-line bg-panel">
@@ -242,6 +327,24 @@ export function AdminUsersView({
                             }
                           >
                             {row.isAdmin ? "Revoke admin" : "Make admin"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Remove ${row.email}`}
+                            title={
+                              isSelf
+                                ? "You cannot remove your own account"
+                                : row.isAdmin
+                                  ? "Revoke admin access first"
+                                  : "Remove user"
+                            }
+                            disabled={isSelf || row.isAdmin}
+                            onClick={() => setRemoveTarget(row)}
+                            className="text-muted-foreground hover:text-loss"
+                          >
+                            <Trash2 aria-hidden="true" />
                           </Button>
                         </div>
                       </TableCell>
@@ -333,6 +436,119 @@ export function AdminUsersView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={addOpen}
+        onOpenChange={(next) => {
+          if (!next && !creating) {
+            setAddOpen(false);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add user</DialogTitle>
+            <DialogDescription>
+              Creates an account immediately. Share the email and temporary
+              password with the trader — they can change it after signing in.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-user-email">Email</Label>
+              <Input
+                id="new-user-email"
+                type="email"
+                autoComplete="off"
+                placeholder="trader@example.com"
+                value={newEmail}
+                onChange={(event) => {
+                  setNewEmail(event.target.value);
+                  setAddError(null);
+                }}
+                disabled={creating}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-user-name">Full name (optional)</Label>
+              <Input
+                id="new-user-name"
+                type="text"
+                autoComplete="off"
+                placeholder="Jane Doe"
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                disabled={creating}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-user-password">Temporary password</Label>
+              <Input
+                id="new-user-password"
+                type="text"
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                value={newPassword}
+                onChange={(event) => {
+                  setNewPassword(event.target.value);
+                  setAddError(null);
+                }}
+                disabled={creating}
+                className="font-mono"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Shown in plain text so you can copy it before closing.
+              </p>
+            </div>
+            {addError ? (
+              <p className="text-xs text-loss" role="alert">
+                {addError}
+              </p>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAddOpen(false)}
+              disabled={creating}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={submitCreate} disabled={creating}>
+              {creating ? (
+                <>
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  Creating…
+                </>
+              ) : (
+                "Create user"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setRemoveTarget(null);
+          }
+        }}
+        title="Remove this user?"
+        description={
+          removeTarget
+            ? `${removeTarget.email} loses access immediately. Their profile and trading data are deleted permanently.`
+            : undefined
+        }
+        confirmLabel="Remove user"
+        destructive
+        loading={removeBusy}
+        onConfirm={submitRemove}
+      />
 
       <ConfirmDialog
         open={accessTarget !== null}

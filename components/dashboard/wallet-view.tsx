@@ -5,11 +5,17 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Banknote,
+  Clock3,
   CreditCard,
+  LoaderCircle,
   Receipt,
+  RefreshCw,
+  RotateCcw,
   Smartphone,
 } from "lucide-react";
+import { toast } from "sonner";
 
+import { resendDeposit } from "@/app/actions/manual-deposit";
 import { DepositModal } from "@/components/dashboard/deposit-modal";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +24,7 @@ import { Card } from "@/components/ui/card";
 import { formatKes, kesFromUsd } from "@/lib/currency";
 import { useAccount } from "@/lib/hooks/use-account";
 import { useFlash } from "@/lib/hooks/use-flash";
+import type { FundRequest } from "@/lib/services/types";
 import { cn, formatMoney } from "@/lib/utils";
 
 const methodIcons = {
@@ -25,12 +32,33 @@ const methodIcons = {
   "Bank transfer": Banknote,
   "Mobile money": Smartphone,
   "M-Pesa": Smartphone,
+  "M-Pesa till": Smartphone,
+  "M-Pesa withdrawal": ArrowUpFromLine,
 } as const;
 
+const requestDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function statusBadge(request: FundRequest) {
+  if (request.status === "pending") {
+    return (
+      <Badge variant="warning">
+        <Clock3 className="h-3 w-3" aria-hidden="true" />
+        {request.kind === "deposit" ? "Awaiting approval" : "Awaiting confirmation"}
+      </Badge>
+    );
+  }
+  return <Badge variant="destructive">Rejected</Badge>;
+}
+
 export function WalletView() {
-  const { balance, transactions, mode } = useAccount();
+  const { balance, transactions, requests, mode, refresh } = useAccount();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
+  const [refreshing, setRefreshing] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const flash = useFlash(balance);
 
   const deposited = transactions
@@ -40,21 +68,77 @@ export function WalletView() {
     .filter((item) => item.type === "withdraw")
     .reduce((total, item) => total + item.amount, 0);
 
+  const openRequests = requests
+    .filter((request) => request.status === "pending")
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const rejectedDeposits = requests
+    .filter((request) => request.kind === "deposit" && request.status === "rejected")
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 3);
+  const activeRequests = [...openRequests, ...rejectedDeposits]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 6);
+
   function openWith(nextTab: "deposit" | "withdraw") {
     setTab(nextTab);
     setOpen(true);
   }
 
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await refresh();
+      toast.success("Wallet updated", {
+        description: "Balance and funding requests are up to date.",
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function handleResend(request: FundRequest) {
+    setResendingId(request.id);
+    const result = await resendDeposit(request.id);
+    setResendingId(null);
+
+    if (!result.ok) {
+      toast.error("Could not resend", { description: result.error });
+      return;
+    }
+
+    toast.success("Sent for review", {
+      description: `${request.reference ?? "Deposit"} is back in the approval queue.`,
+    });
+    await refresh();
+  }
+
   return (
     <div className="space-y-5">
-      <div>
-        <p className="eyebrow">Wallet</p>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-[28px]">
-          Funds &amp; transactions
-        </h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Move money in and out of your trading account.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">Wallet</p>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-[28px]">
+            Funds &amp; transactions
+          </h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Move money in and out of your trading account.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleRefresh}
+          disabled={refreshing}
+          aria-busy={refreshing}
+        >
+          {refreshing ? (
+            <LoaderCircle className="animate-spin" aria-hidden="true" />
+          ) : (
+            <RefreshCw aria-hidden="true" />
+          )}
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
@@ -100,7 +184,7 @@ export function WalletView() {
             </div>
             <p className="mt-4 text-[10px] text-muted-foreground/60">
               {mode === "live"
-                ? "Live account. Deposits are processed through M-Pesa; withdrawals are not enabled yet."
+                ? "Live account. Deposits are credited after approval; withdrawals are paid to M-Pesa after confirmation."
                 : "Demo funds. No live payment provider is connected."}
             </p>
           </div>
@@ -133,6 +217,111 @@ export function WalletView() {
           </Card>
         </div>
       </div>
+
+      {activeRequests.length > 0 ? (
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-line/70 px-5 py-4">
+            <div>
+              <p className="text-sm font-semibold">Funding requests</p>
+              <p className="text-[11px] text-muted-foreground">
+                Pending and rejected deposits and withdrawals
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={refreshing}
+            >
+              <RefreshCw
+                className={refreshing ? "animate-spin" : undefined}
+                aria-hidden="true"
+              />
+              Refresh
+            </Button>
+          </div>
+          <ul className="divide-y divide-line/60">
+            {activeRequests.map((request) => {
+              const isDeposit = request.kind === "deposit";
+              const resending = resendingId === request.id;
+              return (
+                <li key={`${request.kind}-${request.id}`} className="px-5 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-panel-soft">
+                      {isDeposit ? (
+                        <ArrowDownToLine
+                          className="h-4 w-4 text-brand"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ArrowUpFromLine
+                          className="h-4 w-4 text-brand"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-medium">
+                        {isDeposit
+                          ? `Till deposit${request.reference ? ` · ${request.reference}` : ""}`
+                          : `Withdrawal to ${request.phone ?? "M-Pesa"}`}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {requestDate.format(request.createdAt)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-mono text-[13px] font-medium tabular-nums">
+                        {isDeposit
+                          ? formatKes(request.amount)
+                          : formatMoney(request.amount)}
+                      </p>
+                      <div className="mt-1 flex justify-end">
+                        {statusBadge(request)}
+                      </div>
+                    </div>
+                  </div>
+                  {request.status === "rejected" ? (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-loss/25 bg-loss/[0.05] px-3 py-2">
+                      <p className="text-[11px] text-muted-foreground">
+                        {request.reason ??
+                          "This request was not approved. Resend it if you already paid."}
+                      </p>
+                      {isDeposit ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleResend(request)}
+                          disabled={resending}
+                          aria-busy={resending}
+                        >
+                          {resending ? (
+                            <LoaderCircle
+                              className="animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <RotateCcw aria-hidden="true" />
+                          )}
+                          Resend for approval
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      {isDeposit
+                        ? "Your balance updates once an admin approves this deposit."
+                        : "Funds are sent after an admin confirms this request."}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-line/70 px-5 py-4">

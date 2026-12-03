@@ -9,9 +9,9 @@ function parseRate(raw: string | undefined): number {
 export const USD_TO_KES_RATE = parseRate(process.env.NEXT_PUBLIC_USD_KES_RATE);
 
 /** Smallest deposit accepted, expressed in USD. */
-export const MIN_DEPOSIT_USD = 50;
+export const MIN_DEPOSIT_USD = 5;
 
-/** The same minimum in KES, rounded up so it never falls below $50. */
+/** The same minimum in KES, rounded up so it never falls below $5. */
 export function minKesDeposit(): number {
   return Math.ceil(MIN_DEPOSIT_USD * USD_TO_KES_RATE);
 }
